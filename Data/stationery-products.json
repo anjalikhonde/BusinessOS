@@ -1,0 +1,1190 @@
+{
+  "metadata": {
+    "dataLabel": "DEMO DATA",
+    "source": "Synthetic generated demo dataset; no external market-price source used.",
+    "notes": [
+      "DEMO DATA ONLY. Prices and stock are fictional, plausible Indian retail examples, not verified market prices.",
+      "All money values are integer paise (₹1 = 100 paise).",
+      "Stock quantity is a demo integer count in the product's stated unit; for piece/packet/box/set, quantity is count of selling units.",
+      "IDs are stable within each file and module."
+    ]
+  },
+  "fieldDefinitions": {
+    "id": "Stable unique product identifier",
+    "businessId": "Tenant scope",
+    "category": "Product category",
+    "name": "Product display name",
+    "searchAliases": "Local/common names for search matching",
+    "brand": "Demo brand or label",
+    "description": "Short product description",
+    "specification": "Size, GSM, ruling, pages, colour, etc.",
+    "sku": "Merchant SKU",
+    "unit": "Selling unit (piece, packet, box, ream, set)",
+    "pricePaise": "Integer price in paise for one stated unit",
+    "stockQuantity": "Integer available stock count in the stated selling unit",
+    "reorderLevel": "Low-stock threshold",
+    "active": "Available for sale",
+    "updatedAt": "Server timestamp of last update"
+  },
+  "summary": {
+    "categoryWiseProductLists": {
+      "Notebooks & Registers": [
+        "Single Line Notebook 100 Pages",
+        "Four Line Notebook 100 Pages",
+        "Square Notebook 100 Pages",
+        "Long Notebook 200 Pages",
+        "A4 Register 300 Pages",
+        "Practical Record Book",
+        "Drawing Book",
+        "Pocket Notebook",
+        "Attendance Register",
+        "Ledger Register"
+      ],
+      "Pens & Pencils": [
+        "Blue Ball Pen",
+        "Black Ball Pen",
+        "Red Ball Pen",
+        "Gel Pen Blue",
+        "Premium Roller Pen",
+        "HB Pencil",
+        "2B Pencil",
+        "Mechanical Pencil 0.5 mm",
+        "Pencil Lead 0.5 mm",
+        "Eraser"
+      ],
+      "Paper Products": [
+        "A4 Copier Paper 500 Sheets",
+        "A3 Paper Pack",
+        "Colored Paper",
+        "Sticky Notes",
+        "Chart Paper",
+        "Graph Paper Pad",
+        "Envelope Set",
+        "Carbon Paper"
+      ],
+      "Office Supplies": [
+        "Stapler Small",
+        "Staple Pins",
+        "Paper Clips",
+        "Binder Clips",
+        "Transparent Tape",
+        "Glue Stick",
+        "Fevicol-Type White Glue",
+        "Scissors"
+      ],
+      "Geometry Supplies": [
+        "Geometry Box Basic",
+        "Plastic Ruler 30 cm",
+        "Protractor",
+        "Compass",
+        "Set Square Pair"
+      ],
+      "Art & Craft Supplies": [
+        "Watercolor Set 12 Shades",
+        "Wax Crayons 12 Colors",
+        "Color Pencils 12 Colors",
+        "Sketch Pens 12 Colors",
+        "Paint Brush Set"
+      ],
+      "School Supplies": [
+        "School Bag",
+        "Lunch Box",
+        "Water Bottle",
+        "ID Card Lanyard"
+      ],
+      "Books": [
+        "Marathi Grammar Guide"
+      ]
+    },
+    "categoryTotals": {
+      "Notebooks & Registers": 10,
+      "Pens & Pencils": 10,
+      "Paper Products": 8,
+      "Office Supplies": 8,
+      "Geometry Supplies": 5,
+      "Art & Craft Supplies": 5,
+      "School Supplies": 4,
+      "Books": 1
+    },
+    "totalProducts": 51
+  },
+  "products": [
+    {
+      "id": "STN-001",
+      "category": "Notebooks & Registers",
+      "name": "Single Line Notebook 100 Pages",
+      "brand": "Demo Paper",
+      "description": "100-page single-line notebook",
+      "pricePaise": 3500,
+      "unit": "piece",
+      "stockQuantity": 120,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A5, 100 pages, single line ruling, 70 GSM",
+      "searchAliases": [
+        "single line notebook",
+        "ruled notebook",
+        "school notebook"
+      ],
+      "reorderLevel": 20,
+      "sku": "STN-001-SKU"
+    },
+    {
+      "id": "STN-002",
+      "category": "Notebooks & Registers",
+      "name": "Four Line Notebook 100 Pages",
+      "brand": "Demo Paper",
+      "description": "100-page four-line notebook",
+      "pricePaise": 3800,
+      "unit": "piece",
+      "stockQuantity": 80,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A5, 100 pages, four line ruling, 70 GSM",
+      "searchAliases": [
+        "four line notebook",
+        "handwriting notebook",
+        "cursive notebook"
+      ],
+      "reorderLevel": 15,
+      "sku": "STN-002-SKU"
+    },
+    {
+      "id": "STN-003",
+      "category": "Notebooks & Registers",
+      "name": "Square Notebook 100 Pages",
+      "brand": "Demo Paper",
+      "description": "100-page squared notebook",
+      "pricePaise": 4000,
+      "unit": "piece",
+      "stockQuantity": 70,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A5, 100 pages, square ruling, 70 GSM",
+      "searchAliases": [
+        "square notebook",
+        "math notebook",
+        "graph notebook"
+      ],
+      "reorderLevel": 15,
+      "sku": "STN-003-SKU"
+    },
+    {
+      "id": "STN-004",
+      "category": "Notebooks & Registers",
+      "name": "Long Notebook 200 Pages",
+      "brand": "Demo Paper",
+      "description": "200-page long notebook",
+      "pricePaise": 6500,
+      "unit": "piece",
+      "stockQuantity": 65,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A5, 200 pages, single line ruling, 70 GSM",
+      "searchAliases": [
+        "long notebook",
+        "200 page notebook",
+        "exam notebook"
+      ],
+      "reorderLevel": 10,
+      "sku": "STN-004-SKU"
+    },
+    {
+      "id": "STN-005",
+      "category": "Notebooks & Registers",
+      "name": "A4 Register 300 Pages",
+      "brand": "Demo Paper",
+      "description": "A4 ruled register",
+      "pricePaise": 14500,
+      "unit": "piece",
+      "stockQuantity": 35,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A4, 300 pages, ruled, 75 GSM",
+      "searchAliases": [
+        "a4 register",
+        "register",
+        "office register",
+        "ledger"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-005-SKU"
+    },
+    {
+      "id": "STN-006",
+      "category": "Notebooks & Registers",
+      "name": "Practical Record Book",
+      "brand": "Demo Paper",
+      "description": "School practical record book",
+      "pricePaise": 9500,
+      "unit": "piece",
+      "stockQuantity": 45,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A4, 100 pages, ruled, 75 GSM",
+      "searchAliases": [
+        "practical record",
+        "lab record",
+        "science record"
+      ],
+      "reorderLevel": 10,
+      "sku": "STN-006-SKU"
+    },
+    {
+      "id": "STN-007",
+      "category": "Notebooks & Registers",
+      "name": "Drawing Book",
+      "brand": "Demo Paper",
+      "description": "Drawing sheets bound in book",
+      "pricePaise": 5500,
+      "unit": "piece",
+      "stockQuantity": 60,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A4, 50 sheets, 120 GSM",
+      "searchAliases": [
+        "drawing book",
+        "art book",
+        "sketch book"
+      ],
+      "reorderLevel": 12,
+      "sku": "STN-007-SKU"
+    },
+    {
+      "id": "STN-008",
+      "category": "Notebooks & Registers",
+      "name": "Pocket Notebook",
+      "brand": "Demo Paper",
+      "description": "Compact pocket notebook",
+      "pricePaise": 2000,
+      "unit": "piece",
+      "stockQuantity": 90,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A6, 80 pages, single line ruling, 70 GSM",
+      "searchAliases": [
+        "pocket notebook",
+        "small notebook",
+        "diary"
+      ],
+      "reorderLevel": 15,
+      "sku": "STN-008-SKU"
+    },
+    {
+      "id": "STN-009",
+      "category": "Notebooks & Registers",
+      "name": "Attendance Register",
+      "brand": "Demo Paper",
+      "description": "Office attendance register",
+      "pricePaise": 18000,
+      "unit": "piece",
+      "stockQuantity": 18,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A4, 200 pages, column ruled, 80 GSM",
+      "searchAliases": [
+        "attendance register",
+        "attendance book",
+        "staff register"
+      ],
+      "reorderLevel": 5,
+      "sku": "STN-009-SKU"
+    },
+    {
+      "id": "STN-010",
+      "category": "Notebooks & Registers",
+      "name": "Ledger Register",
+      "brand": "Demo Paper",
+      "description": "Ruled ledger register",
+      "pricePaise": 22000,
+      "unit": "piece",
+      "stockQuantity": 15,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A4, 300 pages, double column ruled, 80 GSM",
+      "searchAliases": [
+        "ledger register",
+        "account book",
+        "accounts register"
+      ],
+      "reorderLevel": 4,
+      "sku": "STN-010-SKU"
+    },
+    {
+      "id": "STN-011",
+      "category": "Pens & Pencils",
+      "name": "Blue Ball Pen",
+      "brand": "Demo Write",
+      "description": "Blue ink ball pen",
+      "pricePaise": 1000,
+      "unit": "piece",
+      "stockQuantity": 250,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Blue ink, 0.7mm tip",
+      "searchAliases": [
+        "blue pen",
+        "ball pen blue",
+        "blue ball pen"
+      ],
+      "reorderLevel": 40,
+      "sku": "STN-011-SKU"
+    },
+    {
+      "id": "STN-012",
+      "category": "Pens & Pencils",
+      "name": "Black Ball Pen",
+      "brand": "Demo Write",
+      "description": "Black ink ball pen",
+      "pricePaise": 1000,
+      "unit": "piece",
+      "stockQuantity": 200,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Black ink, 0.7mm tip",
+      "searchAliases": [
+        "black pen",
+        "ball pen black",
+        "black ball pen"
+      ],
+      "reorderLevel": 30,
+      "sku": "STN-012-SKU"
+    },
+    {
+      "id": "STN-013",
+      "category": "Pens & Pencils",
+      "name": "Red Ball Pen",
+      "brand": "Demo Write",
+      "description": "Red ink ball pen",
+      "pricePaise": 1200,
+      "unit": "piece",
+      "stockQuantity": 150,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Red ink, 0.7mm tip",
+      "searchAliases": [
+        "red pen",
+        "ball pen red",
+        "red ball pen"
+      ],
+      "reorderLevel": 25,
+      "sku": "STN-013-SKU"
+    },
+    {
+      "id": "STN-014",
+      "category": "Pens & Pencils",
+      "name": "Gel Pen Blue",
+      "brand": "Demo Write",
+      "description": "Blue gel ink pen",
+      "pricePaise": 1500,
+      "unit": "piece",
+      "stockQuantity": 120,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Blue gel ink, 0.5mm tip",
+      "searchAliases": [
+        "gel pen",
+        "blue gel pen",
+        "gel pen blue"
+      ],
+      "reorderLevel": 20,
+      "sku": "STN-014-SKU"
+    },
+    {
+      "id": "STN-015",
+      "category": "Pens & Pencils",
+      "name": "Premium Roller Pen",
+      "brand": "Demo Write",
+      "description": "Smooth roller pen",
+      "pricePaise": 4500,
+      "unit": "piece",
+      "stockQuantity": 40,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Blue roller ink, 0.7mm tip",
+      "searchAliases": [
+        "roller pen",
+        "premium pen",
+        "smooth pen"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-015-SKU"
+    },
+    {
+      "id": "STN-016",
+      "category": "Pens & Pencils",
+      "name": "HB Pencil",
+      "brand": "Demo Write",
+      "description": "HB graphite pencil",
+      "pricePaise": 500,
+      "unit": "piece",
+      "stockQuantity": 300,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "HB grade, wooden",
+      "searchAliases": [
+        "hb pencil",
+        "pencil hb",
+        "writing pencil"
+      ],
+      "reorderLevel": 50,
+      "sku": "STN-016-SKU"
+    },
+    {
+      "id": "STN-017",
+      "category": "Pens & Pencils",
+      "name": "2B Pencil",
+      "brand": "Demo Write",
+      "description": "2B graphite pencil",
+      "pricePaise": 700,
+      "unit": "piece",
+      "stockQuantity": 150,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "2B grade, wooden",
+      "searchAliases": [
+        "2b pencil",
+        "drawing pencil",
+        "sketch pencil"
+      ],
+      "reorderLevel": 25,
+      "sku": "STN-017-SKU"
+    },
+    {
+      "id": "STN-018",
+      "category": "Pens & Pencils",
+      "name": "Mechanical Pencil 0.5 mm",
+      "brand": "Demo Write",
+      "description": "Refillable mechanical pencil",
+      "pricePaise": 3500,
+      "unit": "piece",
+      "stockQuantity": 35,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "0.5mm lead, refillable",
+      "searchAliases": [
+        "mechanical pencil",
+        "clutch pencil",
+        "0.5mm pencil"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-018-SKU"
+    },
+    {
+      "id": "STN-019",
+      "category": "Pens & Pencils",
+      "name": "Pencil Lead 0.5 mm",
+      "brand": "Demo Write",
+      "description": "Lead refill tube",
+      "pricePaise": 2500,
+      "unit": "box",
+      "stockQuantity": 45,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "0.5mm lead refills, 12 tubes",
+      "searchAliases": [
+        "pencil lead",
+        "0.5mm lead",
+        "lead refill"
+      ],
+      "reorderLevel": 10,
+      "sku": "STN-019-SKU"
+    },
+    {
+      "id": "STN-020",
+      "category": "Pens & Pencils",
+      "name": "Eraser",
+      "brand": "Demo Write",
+      "description": "Soft pencil eraser",
+      "pricePaise": 500,
+      "unit": "piece",
+      "stockQuantity": 200,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Soft, dust-free",
+      "searchAliases": [
+        "eraser",
+        "rubber",
+        "pencil eraser"
+      ],
+      "reorderLevel": 30,
+      "sku": "STN-020-SKU"
+    },
+    {
+      "id": "STN-021",
+      "category": "Paper Products",
+      "name": "A4 Copier Paper 500 Sheets",
+      "brand": "Demo Paper",
+      "description": "80 GSM copier paper ream",
+      "pricePaise": 28500,
+      "unit": "ream",
+      "stockQuantity": 30,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A4, 500 sheets, 80 GSM",
+      "searchAliases": [
+        "a4 paper",
+        "copier paper",
+        "printer paper",
+        "ream"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-021-SKU"
+    },
+    {
+      "id": "STN-022",
+      "category": "Paper Products",
+      "name": "A3 Paper Pack",
+      "brand": "Demo Paper",
+      "description": "A3 paper pack",
+      "pricePaise": 16000,
+      "unit": "packet",
+      "stockQuantity": 20,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A3, 250 sheets, 75 GSM",
+      "searchAliases": [
+        "a3 paper",
+        "a3 copier paper"
+      ],
+      "reorderLevel": 6,
+      "sku": "STN-022-SKU"
+    },
+    {
+      "id": "STN-023",
+      "category": "Paper Products",
+      "name": "Colored Paper",
+      "brand": "Demo Paper",
+      "description": "Assorted color sheets",
+      "pricePaise": 6000,
+      "unit": "packet",
+      "stockQuantity": 40,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A4, 100 sheets, assorted colors, 80 GSM",
+      "searchAliases": [
+        "colored paper",
+        "color paper",
+        "craft paper"
+      ],
+      "reorderLevel": 10,
+      "sku": "STN-023-SKU"
+    },
+    {
+      "id": "STN-024",
+      "category": "Paper Products",
+      "name": "Sticky Notes",
+      "brand": "Demo Office",
+      "description": "Small adhesive notes",
+      "pricePaise": 4500,
+      "unit": "packet",
+      "stockQuantity": 55,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "75x75mm, 100 sheets per pad",
+      "searchAliases": [
+        "sticky notes",
+        "post it",
+        "sticky pad",
+        "notes"
+      ],
+      "reorderLevel": 12,
+      "sku": "STN-024-SKU"
+    },
+    {
+      "id": "STN-025",
+      "category": "Paper Products",
+      "name": "Chart Paper",
+      "brand": "Demo Paper",
+      "description": "Single chart sheet",
+      "pricePaise": 1000,
+      "unit": "piece",
+      "stockQuantity": 100,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Single sheet, 70x55cm, 120 GSM",
+      "searchAliases": [
+        "chart paper",
+        "chart",
+        "project paper"
+      ],
+      "reorderLevel": 15,
+      "sku": "STN-025-SKU"
+    },
+    {
+      "id": "STN-026",
+      "category": "Paper Products",
+      "name": "Graph Paper Pad",
+      "brand": "Demo Paper",
+      "description": "Graph paper pad",
+      "pricePaise": 3500,
+      "unit": "piece",
+      "stockQuantity": 50,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A5, 50 sheets, 1cm grid, 70 GSM",
+      "searchAliases": [
+        "graph paper",
+        "graph pad",
+        "quad paper"
+      ],
+      "reorderLevel": 10,
+      "sku": "STN-026-SKU"
+    },
+    {
+      "id": "STN-027",
+      "category": "Paper Products",
+      "name": "Envelope Set",
+      "brand": "Demo Office",
+      "description": "Set of paper envelopes",
+      "pricePaise": 4000,
+      "unit": "packet",
+      "stockQuantity": 35,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "C5 size, 50 envelopes per pack",
+      "searchAliases": [
+        "envelope",
+        "envelopes",
+        "paper envelope"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-027-SKU"
+    },
+    {
+      "id": "STN-028",
+      "category": "Paper Products",
+      "name": "Carbon Paper",
+      "brand": "Demo Office",
+      "description": "Carbon paper sheets",
+      "pricePaise": 3000,
+      "unit": "packet",
+      "stockQuantity": 25,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "A4, 100 sheets per pack",
+      "searchAliases": [
+        "carbon paper",
+        "carbon sheets",
+        "copy paper"
+      ],
+      "reorderLevel": 6,
+      "sku": "STN-028-SKU"
+    },
+    {
+      "id": "STN-029",
+      "category": "Office Supplies",
+      "name": "Stapler Small",
+      "brand": "Demo Office",
+      "description": "Small desktop stapler",
+      "pricePaise": 7500,
+      "unit": "piece",
+      "stockQuantity": 25,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "26/6 staples, 20 sheet capacity",
+      "searchAliases": [
+        "stapler",
+        "mini stapler",
+        "desktop stapler"
+      ],
+      "reorderLevel": 6,
+      "sku": "STN-029-SKU"
+    },
+    {
+      "id": "STN-030",
+      "category": "Office Supplies",
+      "name": "Staple Pins",
+      "brand": "Demo Office",
+      "description": "Staple pin refill",
+      "pricePaise": 2500,
+      "unit": "box",
+      "stockQuantity": 60,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "26/6 size, 1000 staples per box",
+      "searchAliases": [
+        "staple pins",
+        "staples",
+        "stapler pins"
+      ],
+      "reorderLevel": 12,
+      "sku": "STN-030-SKU"
+    },
+    {
+      "id": "STN-031",
+      "category": "Office Supplies",
+      "name": "Paper Clips",
+      "brand": "Demo Office",
+      "description": "Metal paper clips",
+      "pricePaise": 2000,
+      "unit": "box",
+      "stockQuantity": 50,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "28mm, 100 clips per box",
+      "searchAliases": [
+        "paper clips",
+        "clips",
+        "gem clips"
+      ],
+      "reorderLevel": 10,
+      "sku": "STN-031-SKU"
+    },
+    {
+      "id": "STN-032",
+      "category": "Office Supplies",
+      "name": "Binder Clips",
+      "brand": "Demo Office",
+      "description": "Assorted binder clips",
+      "pricePaise": 4500,
+      "unit": "box",
+      "stockQuantity": 35,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Assorted 15mm, 25mm, 32mm, 12 clips per box",
+      "searchAliases": [
+        "binder clips",
+        "bulldog clips",
+        "foldback clips"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-032-SKU"
+    },
+    {
+      "id": "STN-033",
+      "category": "Office Supplies",
+      "name": "Transparent Tape",
+      "brand": "Demo Office",
+      "description": "Clear adhesive tape roll",
+      "pricePaise": 2000,
+      "unit": "piece",
+      "stockQuantity": 70,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "12mm x 33m, clear",
+      "searchAliases": [
+        "transparent tape",
+        "cello tape",
+        "scotch tape",
+        "adhesive tape"
+      ],
+      "reorderLevel": 12,
+      "sku": "STN-033-SKU"
+    },
+    {
+      "id": "STN-034",
+      "category": "Office Supplies",
+      "name": "Glue Stick",
+      "brand": "Demo Craft",
+      "description": "Solid glue stick",
+      "pricePaise": 3000,
+      "unit": "piece",
+      "stockQuantity": 45,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "15g, washable",
+      "searchAliases": [
+        "glue stick",
+        "glue",
+        "adhesive stick"
+      ],
+      "reorderLevel": 10,
+      "sku": "STN-034-SKU"
+    },
+    {
+      "id": "STN-035",
+      "category": "Office Supplies",
+      "name": "Fevicol-Type White Glue",
+      "brand": "Demo Craft",
+      "description": "White craft adhesive bottle",
+      "pricePaise": 4000,
+      "unit": "piece",
+      "stockQuantity": 35,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "100ml bottle, white PVA",
+      "searchAliases": [
+        "fevicol",
+        "white glue",
+        "craft glue",
+        "pva glue"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-035-SKU"
+    },
+    {
+      "id": "STN-036",
+      "category": "Office Supplies",
+      "name": "Scissors",
+      "brand": "Demo Office",
+      "description": "General purpose scissors",
+      "pricePaise": 5500,
+      "unit": "piece",
+      "stockQuantity": 30,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "170mm, stainless steel",
+      "searchAliases": [
+        "scissors",
+        "cutter",
+        "paper scissors"
+      ],
+      "reorderLevel": 6,
+      "sku": "STN-036-SKU"
+    },
+    {
+      "id": "STN-037",
+      "category": "Geometry Supplies",
+      "name": "Geometry Box Basic",
+      "brand": "Demo School",
+      "description": "Compass, ruler and basic tools",
+      "pricePaise": 9500,
+      "unit": "box",
+      "stockQuantity": 40,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Compass, 15cm ruler, divider, set squares, protractor",
+      "searchAliases": [
+        "geometry box",
+        "math set",
+        "compass set"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-037-SKU"
+    },
+    {
+      "id": "STN-038",
+      "category": "Geometry Supplies",
+      "name": "Plastic Ruler 30 cm",
+      "brand": "Demo School",
+      "description": "30 cm measuring ruler",
+      "pricePaise": 1500,
+      "unit": "piece",
+      "stockQuantity": 100,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "30cm, plastic, cm/mm markings",
+      "searchAliases": [
+        "ruler",
+        "30cm ruler",
+        "scale",
+        "plastic ruler"
+      ],
+      "reorderLevel": 15,
+      "sku": "STN-038-SKU"
+    },
+    {
+      "id": "STN-039",
+      "category": "Geometry Supplies",
+      "name": "Protractor",
+      "brand": "Demo School",
+      "description": "180-degree protractor",
+      "pricePaise": 1200,
+      "unit": "piece",
+      "stockQuantity": 80,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "180 degree, plastic, 10cm radius",
+      "searchAliases": [
+        "protractor",
+        "angle measure",
+        "d"
+      ],
+      "reorderLevel": 12,
+      "sku": "STN-039-SKU"
+    },
+    {
+      "id": "STN-040",
+      "category": "Geometry Supplies",
+      "name": "Compass",
+      "brand": "Demo School",
+      "description": "Geometry compass",
+      "pricePaise": 3500,
+      "unit": "piece",
+      "stockQuantity": 45,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Metal, 15cm radius, pencil holder",
+      "searchAliases": [
+        "compass",
+        "geometry compass",
+        "drawing compass"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-040-SKU"
+    },
+    {
+      "id": "STN-041",
+      "category": "Geometry Supplies",
+      "name": "Set Square Pair",
+      "brand": "Demo School",
+      "description": "45 and 60 degree set squares",
+      "pricePaise": 4000,
+      "unit": "set",
+      "stockQuantity": 40,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "45 and 60 degree, 25cm, plastic",
+      "searchAliases": [
+        "set square",
+        "set squares",
+        "triangle ruler"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-041-SKU"
+    },
+    {
+      "id": "STN-042",
+      "category": "Art & Craft Supplies",
+      "name": "Watercolor Set 12 Shades",
+      "brand": "Demo Art",
+      "description": "12-color watercolor set",
+      "pricePaise": 8500,
+      "unit": "box",
+      "stockQuantity": 30,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "12 shades, cake format, with brush",
+      "searchAliases": [
+        "watercolor",
+        "water colours",
+        "paint set",
+        "watercolor set"
+      ],
+      "reorderLevel": 6,
+      "sku": "STN-042-SKU"
+    },
+    {
+      "id": "STN-043",
+      "category": "Art & Craft Supplies",
+      "name": "Wax Crayons 12 Colors",
+      "brand": "Demo Art",
+      "description": "12-color wax crayon box",
+      "pricePaise": 5500,
+      "unit": "box",
+      "stockQuantity": 50,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "12 colors, wax based",
+      "searchAliases": [
+        "wax crayons",
+        "crayons",
+        "wax colors"
+      ],
+      "reorderLevel": 10,
+      "sku": "STN-043-SKU"
+    },
+    {
+      "id": "STN-044",
+      "category": "Art & Craft Supplies",
+      "name": "Color Pencils 12 Colors",
+      "brand": "Demo Art",
+      "description": "12-color pencil set",
+      "pricePaise": 7500,
+      "unit": "box",
+      "stockQuantity": 45,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "12 colors, wood cased",
+      "searchAliases": [
+        "color pencils",
+        "colour pencils",
+        "pencil colors"
+      ],
+      "reorderLevel": 9,
+      "sku": "STN-044-SKU"
+    },
+    {
+      "id": "STN-045",
+      "category": "Art & Craft Supplies",
+      "name": "Sketch Pens 12 Colors",
+      "brand": "Demo Art",
+      "description": "12-color sketch pen set",
+      "pricePaise": 6500,
+      "unit": "box",
+      "stockQuantity": 45,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "12 colors, fiber tip",
+      "searchAliases": [
+        "sketch pens",
+        "marker pens",
+        "felt pens"
+      ],
+      "reorderLevel": 9,
+      "sku": "STN-045-SKU"
+    },
+    {
+      "id": "STN-046",
+      "category": "Art & Craft Supplies",
+      "name": "Paint Brush Set",
+      "brand": "Demo Art",
+      "description": "Assorted paint brushes",
+      "pricePaise": 8000,
+      "unit": "set",
+      "stockQuantity": 25,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "5 brushes, assorted sizes",
+      "searchAliases": [
+        "paint brush",
+        "brush set",
+        "art brushes"
+      ],
+      "reorderLevel": 5,
+      "sku": "STN-046-SKU"
+    },
+    {
+      "id": "STN-047",
+      "category": "School Supplies",
+      "name": "School Bag",
+      "brand": "Demo School",
+      "description": "Everyday school backpack",
+      "pricePaise": 65000,
+      "unit": "piece",
+      "stockQuantity": 15,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Polyester, 25L, multiple compartments",
+      "searchAliases": [
+        "school bag",
+        "backpack",
+        "school backpack"
+      ],
+      "reorderLevel": 4,
+      "sku": "STN-047-SKU"
+    },
+    {
+      "id": "STN-048",
+      "category": "School Supplies",
+      "name": "Lunch Box",
+      "brand": "Demo School",
+      "description": "Reusable lunch container",
+      "pricePaise": 18000,
+      "unit": "piece",
+      "stockQuantity": 25,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Plastic, 3 compartments, leak-proof",
+      "searchAliases": [
+        "lunch box",
+        "tiffin box",
+        "lunch container"
+      ],
+      "reorderLevel": 6,
+      "sku": "STN-048-SKU"
+    },
+    {
+      "id": "STN-049",
+      "category": "School Supplies",
+      "name": "Water Bottle",
+      "brand": "Demo School",
+      "description": "Reusable water bottle",
+      "pricePaise": 15000,
+      "unit": "piece",
+      "stockQuantity": 30,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Plastic, 1L, BPA-free",
+      "searchAliases": [
+        "water bottle",
+        "bottle",
+        "school bottle"
+      ],
+      "reorderLevel": 8,
+      "sku": "STN-049-SKU"
+    },
+    {
+      "id": "STN-050",
+      "category": "School Supplies",
+      "name": "ID Card Lanyard",
+      "brand": "Demo School",
+      "description": "Lanyard for school ID card",
+      "pricePaise": 2500,
+      "unit": "piece",
+      "stockQuantity": 50,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Polyester, 45cm, with safety clip",
+      "searchAliases": [
+        "lanyard",
+        "id card lanyard",
+        "neck strap"
+      ],
+      "reorderLevel": 10,
+      "sku": "STN-050-SKU"
+    },
+    {
+      "id": "STN-051",
+      "category": "Books",
+      "name": "Marathi Grammar Guide",
+      "brand": "Demo Books",
+      "description": "Demo educational Marathi grammar guide",
+      "pricePaise": 12000,
+      "unit": "piece",
+      "stockQuantity": 20,
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z",
+      "specification": "Paperback, 200 pages, Marathi",
+      "searchAliases": [
+        "marathi grammar",
+        "grammar guide",
+        "marathi book"
+      ],
+      "reorderLevel": 5,
+      "sku": "STN-051-SKU"
+    }
+  ]
+}

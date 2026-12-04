@@ -1,0 +1,458 @@
+{
+  "metadata": {
+    "dataLabel": "DEMO DATA",
+    "source": "Synthetic generated demo dataset; no external market-price source used.",
+    "notes": [
+      "DEMO DATA ONLY. Prices and stock are fictional, plausible Indian retail examples, not verified market prices.",
+      "All money values are integer paise (₹1 = 100 paise).",
+      "Stock quantity is a demo integer count in the product's stated unit; for piece/packet/box/set, quantity is count of selling units.",
+      "IDs are stable within each file and module."
+    ]
+  },
+  "fieldDefinitions": {
+    "id": "Stable product identifier",
+    "businessId": "Tenant scope",
+    "category": "Garment category",
+    "name": "Product display name",
+    "brand": "Demo brand",
+    "description": "Short description",
+    "availableSizes": "Array of offered sizes",
+    "availableColours": "Array of offered colours",
+    "unit": "Selling unit",
+    "pricePaise": "Lowest variant price in paise; use clothing-variants.json for exact variant price",
+    "stockQuantity": "Set to 0 because inventory is tracked per variant in clothing-variants.json",
+    "active": "Available for sale",
+    "updatedAt": "Server timestamp of last update"
+  },
+  "summary": {
+    "categoryWiseProductLists": {
+      "Men's Clothing": [
+        "Men's Cotton Casual Shirt",
+        "Men's Polo T-Shirt",
+        "Men's Crew Neck T-Shirt",
+        "Men's Formal Shirt",
+        "Men's Chinos",
+        "Men's Denim Jeans"
+      ],
+      "Women's Clothing": [
+        "Women's Cotton Kurti",
+        "Women's Straight Kurta",
+        "Women's Leggings",
+        "Women's Casual Dress",
+        "Women's Jeans"
+      ],
+      "Sarees & Garments": [
+        "Cotton Saree",
+        "Printed Chiffon Saree",
+        "Salwar Suit Set"
+      ],
+      "Other Garments": [
+        "Men's Track Pants",
+        "Unisex Hoodie"
+      ]
+    },
+    "categoryTotals": {
+      "Men's Clothing": 6,
+      "Women's Clothing": 5,
+      "Sarees & Garments": 3,
+      "Other Garments": 2
+    },
+    "totalProducts": 16
+  },
+  "products": [
+    {
+      "id": "CLO-001",
+      "category": "Men's Clothing",
+      "name": "Men's Cotton Casual Shirt",
+      "brand": "Demo Wear",
+      "description": "Cotton-blend casual shirt for everyday wear",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "Blue",
+        "White",
+        "Black"
+      ],
+      "unit": "piece",
+      "pricePaise": 69900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-002",
+      "category": "Men's Clothing",
+      "name": "Men's Polo T-Shirt",
+      "brand": "Demo Wear",
+      "description": "Classic polo T-shirt",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "Navy",
+        "Grey",
+        "Maroon"
+      ],
+      "unit": "piece",
+      "pricePaise": 49900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-003",
+      "category": "Men's Clothing",
+      "name": "Men's Crew Neck T-Shirt",
+      "brand": "Demo Wear",
+      "description": "Cotton crew-neck T-shirt",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "Black",
+        "White",
+        "Olive"
+      ],
+      "unit": "piece",
+      "pricePaise": 29900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-004",
+      "category": "Men's Clothing",
+      "name": "Men's Formal Shirt",
+      "brand": "Demo Wear",
+      "description": "Office-style formal shirt",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "White",
+        "Light Blue",
+        "Grey"
+      ],
+      "unit": "piece",
+      "pricePaise": 79900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-005",
+      "category": "Men's Clothing",
+      "name": "Men's Chinos",
+      "brand": "Demo Wear",
+      "description": "Casual straight-fit chinos",
+      "availableSizes": [
+        "30",
+        "32",
+        "34",
+        "36"
+      ],
+      "availableColours": [
+        "Beige",
+        "Navy",
+        "Black"
+      ],
+      "unit": "piece",
+      "pricePaise": 89900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-006",
+      "category": "Men's Clothing",
+      "name": "Men's Denim Jeans",
+      "brand": "Demo Wear",
+      "description": "Regular-fit denim jeans",
+      "availableSizes": [
+        "30",
+        "32",
+        "34",
+        "36"
+      ],
+      "availableColours": [
+        "Blue",
+        "Dark Blue",
+        "Black"
+      ],
+      "unit": "piece",
+      "pricePaise": 99900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-007",
+      "category": "Women's Clothing",
+      "name": "Women's Cotton Kurti",
+      "brand": "Demo Wear",
+      "description": "Daily-wear printed cotton kurti",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "Pink",
+        "Blue",
+        "Mustard"
+      ],
+      "unit": "piece",
+      "pricePaise": 59900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-008",
+      "category": "Women's Clothing",
+      "name": "Women's Straight Kurta",
+      "brand": "Demo Wear",
+      "description": "Straight-cut kurta",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "Teal",
+        "White",
+        "Black"
+      ],
+      "unit": "piece",
+      "pricePaise": 74900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-009",
+      "category": "Women's Clothing",
+      "name": "Women's Leggings",
+      "brand": "Demo Wear",
+      "description": "Stretch cotton leggings",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "Black",
+        "Navy",
+        "Maroon"
+      ],
+      "unit": "piece",
+      "pricePaise": 34900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-010",
+      "category": "Women's Clothing",
+      "name": "Women's Casual Dress",
+      "brand": "Demo Wear",
+      "description": "Casual knee-length dress",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "Floral Blue",
+        "Black",
+        "Red"
+      ],
+      "unit": "piece",
+      "pricePaise": 89900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-011",
+      "category": "Women's Clothing",
+      "name": "Women's Jeans",
+      "brand": "Demo Wear",
+      "description": "Mid-rise denim jeans",
+      "availableSizes": [
+        "28",
+        "30",
+        "32",
+        "34"
+      ],
+      "availableColours": [
+        "Blue",
+        "Black",
+        "Light Blue"
+      ],
+      "unit": "piece",
+      "pricePaise": 99900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-012",
+      "category": "Sarees & Garments",
+      "name": "Cotton Saree",
+      "brand": "Demo Loom",
+      "description": "Everyday cotton saree",
+      "availableSizes": [
+        "Free Size"
+      ],
+      "availableColours": [
+        "Green",
+        "Blue",
+        "Maroon"
+      ],
+      "unit": "piece",
+      "pricePaise": 119900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-013",
+      "category": "Sarees & Garments",
+      "name": "Printed Chiffon Saree",
+      "brand": "Demo Loom",
+      "description": "Lightweight printed saree",
+      "availableSizes": [
+        "Free Size"
+      ],
+      "availableColours": [
+        "Pink",
+        "Purple",
+        "Navy"
+      ],
+      "unit": "piece",
+      "pricePaise": 149900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-014",
+      "category": "Sarees & Garments",
+      "name": "Salwar Suit Set",
+      "brand": "Demo Loom",
+      "description": "Three-piece salwar suit set",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "Peach",
+        "Blue",
+        "Green"
+      ],
+      "unit": "set",
+      "pricePaise": 129900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-015",
+      "category": "Other Garments",
+      "name": "Men's Track Pants",
+      "brand": "Demo Active",
+      "description": "Comfort-fit track pants",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "Black",
+        "Grey",
+        "Navy"
+      ],
+      "unit": "piece",
+      "pricePaise": 59900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "CLO-016",
+      "category": "Other Garments",
+      "name": "Unisex Hoodie",
+      "brand": "Demo Active",
+      "description": "Casual pullover hoodie",
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "availableColours": [
+        "Grey",
+        "Black",
+        "Burgundy"
+      ],
+      "unit": "piece",
+      "pricePaise": 99900,
+      "stockQuantity": 0,
+      "priceNote": "Base price shown; exact price and stock are variant-specific in clothing-variants.json",
+      "businessId": "demo-business-001",
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    }
+  ]
+}

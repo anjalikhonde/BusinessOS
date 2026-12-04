@@ -1,0 +1,152 @@
+{
+  "metadata": {
+    "dataLabel": "DEMO DATA",
+    "source": "Synthetic generated demo dataset; no external market-price source used.",
+    "notes": [
+      "DEMO DATA ONLY. Prices and stock are fictional, plausible Indian retail examples, not verified market prices.",
+      "All money values are integer paise (₹1 = 100 paise).",
+      "Stock quantity is a demo integer count in the product's stated unit; for piece/packet/box/set, quantity is count of selling units.",
+      "IDs are stable within each file and module."
+    ]
+  },
+  "fieldDefinitions": {
+    "id": "Stable unique plan ID",
+    "businessId": "Tenant scope",
+    "category": "Plan category",
+    "name": "Plan display name",
+    "durationValue": "Duration numeric value",
+    "durationUnit": "Duration unit (day, week, month, year)",
+    "pricePaise": "Integer plan price in paise",
+    "currency": "Currency code",
+    "benefits": "Included plan benefits",
+    "expiryRules": "Expiry and renewal rules",
+    "active": "Available for enrolment",
+    "updatedAt": "Server timestamp of last update"
+  },
+  "summary": {
+    "categoryWiseProductLists": {
+      "Membership": [
+        "Daily Pass",
+        "Monthly Plan",
+        "Quarterly Plan",
+        "Half-Yearly Plan",
+        "Annual Plan"
+      ]
+    },
+    "categoryTotals": {
+      "Membership": 5
+    },
+    "totalPlans": 5
+  },
+  "plans": [
+    {
+      "id": "GYM-001",
+      "businessId": "demo-business-001",
+      "category": "Membership",
+      "name": "Daily Pass",
+      "durationValue": 1,
+      "durationUnit": "day",
+      "pricePaise": 15000,
+      "currency": "INR",
+      "benefits": [
+        "Access to gym floor for one day",
+        "Use of standard equipment during staffed hours"
+      ],
+      "expiryRules": {
+        "expires": "At the end of the calendar day of activation",
+        "renewal": "Not automatic",
+        "unusedDays": "No carry-forward"
+      },
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "GYM-002",
+      "businessId": "demo-business-001",
+      "category": "Membership",
+      "name": "Monthly Plan",
+      "durationValue": 1,
+      "durationUnit": "month",
+      "pricePaise": 120000,
+      "currency": "INR",
+      "benefits": [
+        "Gym floor access for 30 days",
+        "Basic fitness orientation",
+        "Locker use subject to availability"
+      ],
+      "expiryRules": {
+        "expires": "30 days after activation",
+        "renewal": "Manual renewal",
+        "unusedDays": "No carry-forward"
+      },
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "GYM-003",
+      "businessId": "demo-business-001",
+      "category": "Membership",
+      "name": "Quarterly Plan",
+      "durationValue": 3,
+      "durationUnit": "month",
+      "pricePaise": 300000,
+      "currency": "INR",
+      "benefits": [
+        "Gym floor access for 90 days",
+        "One fitness assessment",
+        "Basic workout guidance"
+      ],
+      "expiryRules": {
+        "expires": "90 days after activation",
+        "renewal": "Manual renewal",
+        "unusedDays": "No carry-forward"
+      },
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "GYM-004",
+      "businessId": "demo-business-001",
+      "category": "Membership",
+      "name": "Half-Yearly Plan",
+      "durationValue": 6,
+      "durationUnit": "month",
+      "pricePaise": 540000,
+      "currency": "INR",
+      "benefits": [
+        "Gym floor access for 180 days",
+        "Two fitness assessments",
+        "Basic workout guidance"
+      ],
+      "expiryRules": {
+        "expires": "180 days after activation",
+        "renewal": "Manual renewal",
+        "unusedDays": "No carry-forward"
+      },
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "GYM-005",
+      "businessId": "demo-business-001",
+      "category": "Membership",
+      "name": "Annual Plan",
+      "durationValue": 1,
+      "durationUnit": "year",
+      "pricePaise": 900000,
+      "currency": "INR",
+      "benefits": [
+        "Gym floor access for 365 days",
+        "Periodic fitness assessments",
+        "Basic workout guidance"
+      ],
+      "expiryRules": {
+        "expires": "365 days after activation",
+        "renewal": "Manual renewal",
+        "unusedDays": "No carry-forward"
+      },
+      "active": true,
+      "updatedAt": "2026-12-04T10:00:00Z"
+    }
+  ]
+}
