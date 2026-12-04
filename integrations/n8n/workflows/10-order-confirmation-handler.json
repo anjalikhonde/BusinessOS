@@ -1,0 +1,160 @@
+{
+  "name": "BUSINESSOS — Order Confirmation Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "functionCode": "/*\n  BUSINESSOS — Order Confirmation Handler\n  \n  Handles customer confirmation responses (Yes/No) for pending orders.\n  Updates conversation state and triggers order commitment or cancellation.\n*/\n\nconst msg = $json;\nconst text = (msg.text || '').toLowerCase().trim();\nconst conversationState = msg.conversationState;\n\n// Only process if we're awaiting confirmation\nif (conversationState !== 'AWAITING_CONFIRMATION') {\n  return [{ json: { ...msg, action: 'continue', reason: 'Not awaiting confirmation' } }];\n}\n\nconst affirmative = ['yes', 'y', 'yeah', 'yep', 'sure', 'ok', 'okay', 'confirm', 'haan', 'han', 'bilkul', 'theek hai'];\nconst negative = ['no', 'n', 'nope', 'nah', 'cancel', 'dont', 'don\\'t', 'nahi', 'nhi', 'mat karo', 'cancel karo'];\n\nlet customerConfirmation = null;\nlet responseText = '';\nlet nextAction = '';\nlet newConversationState = conversationState;\n\nif (affirmative.some(w => text.includes(w))) {\n  customerConfirmation = true;\n  responseText = 'Great! Confirming your order...';\n  nextAction = 'commit_order';\n  newConversationState = 'ORDER_COMMITTING';\n} else if (negative.some(w => text.includes(w))) {\n  customerConfirmation = false;\n  responseText = 'No problem! Your order has been cancelled. Let me know if you\\'d like to start a new order.';\n  nextAction = 'cancel_order';\n  newConversationState = 'IDLE';\n  \n  // Clear draft quote\n  const conversationStore = global.conversationStore || new Map();\n  const key = `${msg.businessId}:${msg.customerPhone}`;\n  const state = conversationStore.get(key) || {};\n  state.conversationState = 'IDLE';\n  state.draftQuoteId = null;\n  state.collectedItems = [];\n  state.updatedAt = new Date().toISOString();\n  conversationStore.set(key, state);\n} else {\n  responseText = 'Please reply with \"Yes\" to confirm or \"No\" to cancel your order.';\n  nextAction = 'await_confirmation';\n  newConversationState = 'AWAITING_CONFIRMATION';\n}\n\nconst result = { ...msg, customerConfirmation, responseText, nextAction, conversationState: newConversationState, needsConfirmation: customerConfirmation === null };\nreturn [{ json: result }];"
+      },
+      "id": "handle-confirmation",
+      "name": "Handle Confirmation Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.customerConfirmation === true }}",
+              "operation": "true"
+            }
+          ]
+        }
+      },
+      "id": "check-confirmed",
+      "name": "Confirmed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.customerConfirmation === false }}",
+              "operation": "true"
+            }
+          ]
+        }
+      },
+      "id": "check-cancelled",
+      "name": "Cancelled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "={{ $json.module }}-order-workflow",
+        "options": {}
+      },
+      "id": "execute-module-workflow",
+      "name": "Execute Module Workflow (Commit)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        750,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "business-whatsapp-response-sender",
+        "options": {}
+      },
+      "id": "execute-response-sender",
+      "name": "Execute WhatsApp Response Sender",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        750,
+        500
+      ]
+    }
+  ],
+  "connections": {
+    "Handle Confirmation Response": {
+      "main": [
+        [
+          {
+            "node": "Confirmed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmed?": {
+      "main": [
+        [
+          {
+            "node": "Execute Module Workflow (Commit)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cancelled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancelled?": {
+      "main": [
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Module Workflow (Commit)": {
+      "main": [
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Handles customer Yes/No confirmation for pending orders. Triggers order commitment or cancellation based on response.",
+    "tags": [
+      "confirmation",
+      "order-commit",
+      "cancellation"
+    ],
+    "version": 1
+  },
+  "id": "order-confirmation-handler"
+}

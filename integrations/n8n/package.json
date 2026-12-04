@@ -1,0 +1,19 @@
+{
+  "name": "businessos-n8n-workflows",
+  "version": "0.1.0",
+  "private": true,
+  "description": "n8n workflow definitions for BusinessOS WhatsApp integration",
+  "scripts": {
+    "generate": "node generate_workflows.js",
+    "generate:all": "node generate_workflows_4.py",
+    "validate": "npx n8n validate --workflow-dir=workflows",
+    "import": "npx n8n import:workflow --input=workflows"
+  },
+  "dependencies": {
+    "n8n-workflow": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

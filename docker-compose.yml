@@ -1,0 +1,92 @@
+# =============================================================================
+# BusinessOS — Docker Compose for Local Development
+# Usage: docker-compose up -d
+# =============================================================================
+
+version: '3.8'
+
+services:
+  # ---------------------------------------------------------------------------
+  # Frontend — Next.js (Port 3000)
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: frontend-runner
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=http://backend:3001
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Backend — Express/Fastify API (Port 3001)
+  # ---------------------------------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: backend-runner
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    env_file:
+      - .env
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # n8n — Workflow Engine (Port 5678)
+  # ---------------------------------------------------------------------------
+  n8n:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: n8n-runner
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD:-changeme}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=Asia/Kolkata
+    env_file:
+      - integrations/n8n/.env
+    volumes:
+      - n8n_data:/home/node/.n8n
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Firebase Emulator (Optional - for local development)
+  # ---------------------------------------------------------------------------
+  firebase:
+    image: firebase/emulator:latest
+    ports:
+      - "4000:4000"  # Emulator UI
+      - "8080:8080"  # Firestore
+      - "9099:9099"  # Auth
+      - "5001:5001"  # Functions
+    volumes:
+      - ./firebase:/firebase
+    command: ["emulators:start", "--project=demo-businessos", "--import=./data", "--export-on-exit=./data"]
+    profiles:
+      - emulator
+
+volumes:
+  n8n_data:
+
+networks:
+  default:
+    name: businessos-network

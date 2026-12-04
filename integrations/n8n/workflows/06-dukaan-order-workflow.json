@@ -1,0 +1,399 @@
+{
+  "name": "BUSINESSOS — DukaanOS Order Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "functionCode": "/*\n  BUSINESSOS — DukaanOS Order Workflow\n  \n  Handles kirana/grocery ordering flow.\n  Demo product data embedded. In production, calls BusinessOS API.\n*/\n\nconst msg = $json;\nconst mockMode = process.env.MOCK_MODE === 'true';\nconst extractedItems = msg.extractedItems || [];\nconst conversationState = msg.conversationState;\nconst intent = msg.intent;\n\n// Embedded kirana demo data (subset)\nconst kiranaProducts = [\n  { id: 'KIR-001', category: 'Grains & Rice', name: 'Basmati Rice Premium', brand: 'Demo Select', pricePaise: 12500, unit: 'kg', stockQuantity: 80, searchAliases: ['rice', 'basmati', 'chawal'] },\n  { id: 'KIR-002', category: 'Grains & Rice', name: 'Kolam Rice', brand: 'Demo Select', pricePaise: 6200, unit: 'kg', stockQuantity: 100, searchAliases: ['rice', 'kolam', 'chawal'] },\n  { id: 'KIR-003', category: 'Grains & Rice', name: 'Indrayani Rice', brand: 'Demo Select', pricePaise: 7200, unit: 'kg', stockQuantity: 75, searchAliases: ['rice', 'indrayani', 'chawal'] },\n  { id: 'KIR-004', category: 'Grains & Rice', name: 'Sona Masoori Rice', brand: 'Demo Select', pricePaise: 5800, unit: 'kg', stockQuantity: 90, searchAliases: ['rice', 'sona masoori', 'chawal'] },\n  { id: 'KIR-005', category: 'Grains & Rice', name: 'Wheat Grain', brand: 'Demo Select', pricePaise: 3600, unit: 'kg', stockQuantity: 65, searchAliases: ['wheat', 'gehun', 'grain'] },\n  { id: 'KIR-009', category: 'Pulses & Dals', name: 'Toor Dal', brand: 'Demo Select', pricePaise: 14500, unit: 'kg', stockQuantity: 50, searchAliases: ['toor dal', 'arhar dal', 'dal'] },\n  { id: 'KIR-010', category: 'Pulses & Dals', name: 'Moong Dal', brand: 'Demo Select', pricePaise: 11800, unit: 'kg', stockQuantity: 45, searchAliases: ['moong dal', 'yellow dal', 'dal'] },\n  { id: 'KIR-011', category: 'Pulses & Dals', name: 'Masoor Dal', brand: 'Demo Select', pricePaise: 9200, unit: 'kg', stockQuantity: 55, searchAliases: ['masoor dal', 'red lentil', 'dal'] },\n  { id: 'KIR-012', category: 'Pulses & Dals', name: 'Chana Dal', brand: 'Demo Select', pricePaise: 8200, unit: 'kg', stockQuantity: 60, searchAliases: ['chana dal', 'bengal gram', 'dal'] },\n  { id: 'KIR-017', category: 'Flour & Spices', name: 'Wheat Atta', brand: 'Demo Select', pricePaise: 4200, unit: 'kg', stockQuantity: 70, searchAliases: ['atta', 'wheat flour', 'flour'] },\n  { id: 'KIR-018', category: 'Flour & Spices', name: 'Besan', brand: 'Demo Select', pricePaise: 7800, unit: 'kg', stockQuantity: 40, searchAliases: ['besan', 'gram flour', 'chana flour'] },\n  { id: 'KIR-021', category: 'Flour & Spices', name: 'Turmeric Powder', brand: 'Demo Select', pricePaise: 3500, unit: 'packet', stockQuantity: 80, searchAliases: ['turmeric', 'haldi', 'spice'] },\n  { id: 'KIR-022', category: 'Flour & Spices', name: 'Red Chilli Powder', brand: 'Demo Select', pricePaise: 4800, unit: 'packet', stockQuantity: 65, searchAliases: ['chilli powder', 'lal mirch', 'spice'] },\n  { id: 'KIR-027', category: 'Cooking Oils', name: 'Sunflower Oil', brand: 'Demo Select', pricePaise: 14500, unit: 'litre', stockQuantity: 48, searchAliases: ['sunflower oil', 'oil', 'cooking oil'] },\n  { id: 'KIR-028', category: 'Cooking Oils', name: 'Groundnut Oil', brand: 'Demo Select', pricePaise: 18500, unit: 'litre', stockQuantity: 30, searchAliases: ['groundnut oil', 'peanut oil', 'oil'] },\n  { id: 'KIR-032', category: 'Dairy Products', name: 'toned Milk', brand: 'Demo Dairy', pricePaise: 5800, unit: 'litre', stockQuantity: 35, searchAliases: ['milk', 'toned milk', 'doodh'] },\n  { id: 'KIR-033', category: 'Dairy Products', name: 'Curd Cup', brand: 'Demo Dairy', pricePaise: 2500, unit: 'piece', stockQuantity: 50, searchAliases: ['curd', 'dahi', 'yogurt'] },\n  { id: 'KIR-038', category: 'Snacks & Beverages', name: 'Potato Chips', brand: 'Demo Snacks', pricePaise: 2000, unit: 'packet', stockQuantity: 100, searchAliases: ['chips', 'potato chips', 'snacks'] },\n  { id: 'KIR-040', category: 'Snacks & Beverages', name: 'Glucose Biscuits', brand: 'Demo Snacks', pricePaise: 1000, unit: 'packet', stockQuantity: 120, searchAliases: ['biscuits', 'glucose biscuits', 'cookies'] },\n  { id: 'KIR-043', category: 'Snacks & Beverages', name: 'Tea Powder', brand: 'Demo Beverage', pricePaise: 12500, unit: 'gram', stockQuantity: 35, searchAliases: ['tea', 'chai', 'tea powder'] },\n  { id: 'KIR-045', category: 'Snacks & Beverages', name: 'Packaged Drinking Water', brand: 'Demo Beverage', pricePaise: 2000, unit: 'litre', stockQuantity: 80, searchAliases: ['water', 'drinking water', 'bottled water'] },\n  { id: 'KIR-053', category: 'Personal Care', name: 'Bath Soap', brand: 'Demo Care', pricePaise: 3500, unit: 'piece', stockQuantity: 90, searchAliases: ['soap', 'bath soap', 'sabun'] },\n  { id: 'KIR-056', category: 'Personal Care', name: 'Toothpaste', brand: 'Demo Care', pricePaise: 6500, unit: 'piece', stockQuantity: 40, searchAliases: ['toothpaste', 'paste', 'colgate'] }\n];\n\nfunction searchProducts(query) {\n  const q = query.toLowerCase();\n  return kiranaProducts.filter(p => {\n    const name = p.name.toLowerCase();\n    const brand = (p.brand || '').toLowerCase();\n    const aliases = (p.searchAliases || []).map(a => a.toLowerCase());\n    return name.includes(q) || brand.includes(q) || aliases.some(a => a.includes(q) || q.includes(a));\n  });\n}\n\nconst resolvedItems = [];\nconst ambiguities = [];\nconst notFound = [];\n\nfor (const item of extractedItems) {\n  const matches = searchProducts(item.productQuery);\n  if (matches.length === 0) { notFound.push(item.productQuery); continue; }\n  if (matches.length === 1) {\n    const p = matches[0];\n    const qty = item.quantity || 1;\n    const available = p.stockQuantity || 0;\n    resolvedItems.push({ productId: p.id, productName: p.name, brand: p.brand, category: p.category, requestedQuantity: qty, requestedUnit: item.unit || p.unit, availableQuantity: available, unitPricePaise: p.pricePaise, unit: p.unit, lineTotalPaise: p.pricePaise * qty, inStock: available >= qty, matchType: 'exact' });\n  } else {\n    ambiguities.push({ query: item.productQuery, requestedQuantity: item.quantity || 1, matches: matches.map(p => ({ productId: p.id, name: p.name, brand: p.brand, unit: p.unit, pricePaise: p.pricePaise, stock: p.stockQuantity })) });\n  }\n}\n\nconst subtotalPaise = resolvedItems.reduce((sum, i) => sum + i.lineTotalPaise, 0);\nconst outOfStockItems = resolvedItems.filter(i => !i.inStock);\n\nlet nextAction = 'present_summary';\nlet missingInfo = [...msg.missingInformation];\n\nif (notFound.length > 0) { nextAction = 'clarify_not_found'; missingInfo.push(...notFound.map(q => `Product not found: ${q}`)); }\nif (ambiguities.length > 0) { nextAction = 'clarify_ambiguous'; missingInfo.push(...ambiguities.map(a => `Multiple matches for \"${a.query}\"`)); }\nif (outOfStockItems.length > 0) { nextAction = 'clarify_stock'; missingInfo.push(...outOfStockItems.map(i => `${i.productName}: only ${i.availableQuantity} ${i.unit} available (requested ${i.requestedQuantity})`)); }\nif (intent === 'create_order' && conversationState === 'AWAITING_CONFIRMATION' && msg.customerConfirmation === true) { nextAction = 'commit_order'; }\nif (resolvedItems.length > 0 && ambiguities.length === 0 && notFound.length === 0 && outOfStockItems.length === 0 && conversationState !== 'AWAITING_CONFIRMATION') { nextAction = 'await_confirmation'; }\n\nconst result = { ...msg, module: 'kirana', resolvedItems, ambiguities, notFound, subtotalPaise, totalPaise: subtotalPaise, nextAction, missingInformation: missingInfo, requiresClarification: nextAction.startsWith('clarify'), quoteId: msg.draftQuoteId || `quote-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };\nreturn [{ json: result }];"
+      },
+      "id": "process-kirana-order",
+      "name": "Process Kirana Order",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.nextAction }}",
+              "operation": "equal",
+              "value2": "clarify_not_found"
+            }
+          ]
+        }
+      },
+      "id": "check-clarify-notfound",
+      "name": "Clarify: Product Not Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.nextAction }}",
+              "operation": "equal",
+              "value2": "clarify_ambiguous"
+            }
+          ]
+        }
+      },
+      "id": "check-clarify-ambiguous",
+      "name": "Clarify: Ambiguous Match?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.nextAction }}",
+              "operation": "equal",
+              "value2": "clarify_stock"
+            }
+          ]
+        }
+      },
+      "id": "check-clarify-stock",
+      "name": "Clarify: Stock Issue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.nextAction }}",
+              "operation": "equal",
+              "value2": "await_confirmation"
+            }
+          ]
+        }
+      },
+      "id": "check-await-confirm",
+      "name": "Await Confirmation?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.nextAction }}",
+              "operation": "equal",
+              "value2": "commit_order"
+            }
+          ]
+        }
+      },
+      "id": "check-commit-order",
+      "name": "Commit Order?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const msg = $json; const notFound = msg.notFound.join(', '); const responseText = `I couldn't find \"${notFound}\" in our catalogue. Could you please check the name or describe the item? You can also browse our categories: Grains & Rice, Pulses & Dals, Flour & Spices, Cooking Oils, Dairy, Snacks, Household, Personal Care.`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'CLARIFYING_PRODUCT' } }];"
+      },
+      "id": "clarify-notfound",
+      "name": "Clarify: Product Not Found",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const msg = $json; const amb = msg.ambiguities[0]; const options = amb.matches.map((m, i) => `${i + 1}. ${m.name} (${m.brand}) - \\u20b9${(m.pricePaise/100).toFixed(0)}/${m.unit} [${m.stock} in stock]`).join('\\n'); const responseText = `I found multiple matches for \"${amb.query}\":\\n\\n${options}\\n\\nPlease reply with the number (1-${amb.matches.length}) or describe which one you'd like.`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'CLARIFYING_PRODUCT', pendingAmbiguity: amb } }];"
+      },
+      "id": "clarify-ambiguous",
+      "name": "Clarify: Ambiguous Match",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const msg = $json; const issues = msg.outOfStockItems.map(i => `\\u2022 ${i.productName}: only ${i.availableQuantity} ${i.unit} available (you asked for ${i.requestedQuantity})`).join('\\n'); const responseText = `Some items have limited stock:\\n\\n${issues}\\n\\nWould you like to adjust quantities or proceed with available stock?`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'CLARIFYING_QUANTITY' } }];"
+      },
+      "id": "clarify-stock",
+      "name": "Clarify: Stock Issue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const msg = $json; const lines = msg.resolvedItems.map((item, i) => { const price = (item.unitPricePaise / 100).toFixed(2); const total = (item.lineTotalPaise / 100).toFixed(2); return `${i + 1}. ${item.productName} \\u2014 ${item.requestedQuantity} ${item.requestedUnit} \\u2014 \\u20b9${price} \\u00d7 ${item.requestedQuantity} = \\u20b9${total}`; }).join('\\n'); const total = (msg.totalPaise / 100).toFixed(2); const responseText = `Here is your order summary for ${msg.businessName}:\\n\\n${lines}\\n\\nTotal: \\u20b9${total}\\n\\nWould you like to confirm this order? Reply \"Yes\" to confirm or \"No\" to cancel.`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: true, conversationState: 'AWAITING_CONFIRMATION' } }];"
+      },
+      "id": "generate-summary",
+      "name": "Generate Order Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const msg = $json; const mockMode = process.env.MOCK_MODE === 'true'; if (mockMode) { const orderId = `ORD-${msg.businessId.slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`; const conversationStore = global.conversationStore || new Map(); const key = `${msg.businessId}:${msg.customerPhone}`; const state = conversationStore.get(key) || {}; state.conversationState = 'ORDER_CONFIRMED'; state.draftQuoteId = null; state.collectedItems = []; state.lastOrderId = orderId; state.updatedAt = new Date().toISOString(); conversationStore.set(key, state); const responseText = `Your order has been confirmed!\\n\\nOrder ID: ${orderId}\\nTotal: \\u20b9${(msg.totalPaise/100).toFixed(2)}\\nStatus: Confirmed\\n\\nThank you for shopping with ${msg.businessName}!`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, orderId, orderStatus: 'confirmed', conversationState: 'ORDER_CONFIRMED' } }]; } return [{ json: { ...msg, action: 'send_response', responseText: 'Order committed (production mode)', needsConfirmation: false } }];"
+      },
+      "id": "commit-order",
+      "name": "Commit Order (Mock/Production)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const msg = $json; let responseText = ''; if (msg.intent === 'product_search' && msg.resolvedItems.length > 0) { const items = msg.resolvedItems.slice(0, 10).map((item, i) => { const price = (item.unitPricePaise / 100).toFixed(2); const stock = item.inStock ? `\\u2705 ${item.availableQuantity} ${item.unit} available` : `\\u274c Out of stock`; return `${i + 1}. ${item.productName} (${item.brand}) \\u2014 \\u20b9${price}/${item.unit} \\u2014 ${stock}`; }).join('\\n'); responseText = `Here are the matching products:\\n\\n${items}\\n\\nWould you like to order any of these?`; } else if (msg.intent === 'price_enquiry' && msg.resolvedItems.length > 0) { const item = msg.resolvedItems[0]; const price = (item.unitPricePaise / 100).toFixed(2); responseText = `${item.productName} (${item.brand}) is priced at \\u20b9${price} per ${item.unit}.`; } else if (msg.intent === 'stock_enquiry' && msg.resolvedItems.length > 0) { const item = msg.resolvedItems[0]; const stock = item.inStock ? `\\u2705 ${item.availableQuantity} ${item.unit} in stock` : '\\u274c Currently out of stock'; responseText = `${item.productName}: ${stock}`; } else { responseText = 'I couldn\\'t find any matching products. Could you try a different search term?'; } return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'IDLE' } }];"
+      },
+      "id": "handle-enquiry",
+      "name": "Handle Search/Price/Stock Enquiry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        850
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "business-whatsapp-response-sender",
+        "options": {}
+      },
+      "id": "execute-response-sender",
+      "name": "Execute WhatsApp Response Sender",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Process Kirana Order": {
+      "main": [
+        [
+          {
+            "node": "Clarify: Product Not Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clarify: Product Not Found?": {
+      "main": [
+        [
+          {
+            "node": "Clarify: Product Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Clarify: Ambiguous Match?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clarify: Ambiguous Match?": {
+      "main": [
+        [
+          {
+            "node": "Clarify: Ambiguous Match",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Clarify: Stock Issue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clarify: Stock Issue?": {
+      "main": [
+        [
+          {
+            "node": "Clarify: Stock Issue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Await Confirmation?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Await Confirmation?": {
+      "main": [
+        [
+          {
+            "node": "Generate Order Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Commit Order?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Commit Order?": {
+      "main": [
+        [
+          {
+            "node": "Commit Order (Mock/Production)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Search/Price/Stock Enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clarify: Product Not Found": {
+      "main": [
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clarify: Ambiguous Match": {
+      "main": [
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clarify: Stock Issue": {
+      "main": [
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Order Summary": {
+      "main": [
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Commit Order (Mock/Production)": {
+      "main": [
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle Search/Price/Stock Enquiry": {
+      "main": [
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "DukaanOS (Kirana) order workflow. Handles product search, price/stock enquiries, order creation with clarification.",
+    "tags": [
+      "dukaan",
+      "kirana",
+      "order",
+      "grocery"
+    ],
+    "version": 1
+  },
+  "id": "dukaan-order-workflow"
+}

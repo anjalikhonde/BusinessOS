@@ -1,0 +1,147 @@
+{
+  "name": "BUSINESSOS — Business Router",
+  "nodes": [
+    {
+      "parameters": {
+        "functionCode": "/*\n  BUSINESSOS — Business Router\n  \n  Routes the classified intent to the appropriate module-specific workflow\n  based on businessType and intent.\n*/\n\nconst msg = $json;\nconst businessType = msg.businessType;\nconst intent = msg.intent;\n\nconst routeMap = {\n  kirana: { workflowId: 'business-dukaan-order-workflow', workflowName: 'DukaanOS Order Workflow' },\n  stationery: { workflowId: 'business-stationery-order-workflow', workflowName: 'StationeryOS Order Workflow' },\n  clothing: { workflowId: 'business-clothing-order-workflow', workflowName: 'ClothingOS Order Workflow' },\n  gym: { workflowId: 'business-gym-enquiry-workflow', workflowName: 'GymOS Enquiry Workflow' }\n};\n\nconst route = routeMap[businessType];\n\nif (!route) {\n  return [{ json: { ...msg, error: `Unknown business type: ${businessType}`, action: 'error' } }];\n}\n\nconst noWorkflowIntents = ['greeting', 'human_handoff', 'unknown'];\nif (noWorkflowIntents.includes(intent)) {\n  return [{ json: { ...msg, action: 'handle_directly', route: null } }];\n}\n\nreturn [{ json: { ...msg, route, action: 'route_to_workflow' } }];"
+      },
+      "id": "determine-route",
+      "name": "Determine Route",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.action }}",
+              "operation": "equal",
+              "value2": "route_to_workflow"
+            }
+          ]
+        }
+      },
+      "id": "check-route-action",
+      "name": "Route to Module Workflow?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "={{ $json.route.workflowId }}",
+        "options": {}
+      },
+      "id": "execute-module-workflow",
+      "name": "Execute Module Workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        750,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "/*\n  Handle intents that don't need module workflow\n*/\nconst msg = $json;\nlet responseText = '';\n\nswitch (msg.intent) {\n  case 'greeting':\n    responseText = `Welcome to ${msg.businessName}! How can I help you today?`;\n    break;\n  case 'human_handoff':\n    responseText = 'I\\'ll connect you with our team. Please hold on.';\n    break;\n  case 'unknown':\n  default:\n    responseText = `I\\'m not sure I understand. Could you please rephrase? You can ask about products, prices, or place an order.`;\n}\n\nreturn [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false } }];"
+      },
+      "id": "handle-direct-intent",
+      "name": "Handle Direct Intent (Greeting/Unknown/Handoff)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "business-whatsapp-response-sender",
+        "options": {}
+      },
+      "id": "execute-response-sender",
+      "name": "Execute WhatsApp Response Sender",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Determine Route": {
+      "main": [
+        [
+          {
+            "node": "Route to Module Workflow?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route to Module Workflow?": {
+      "main": [
+        [
+          {
+            "node": "Execute Module Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Direct Intent (Greeting/Unknown/Handoff)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Module Workflow": {
+      "main": [
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle Direct Intent (Greeting/Unknown/Handoff)": {
+      "main": [
+        [
+          {
+            "node": "Execute WhatsApp Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Routes classified intents to the appropriate module-specific workflow (DukaanOS, StationeryOS, ClothingOS, GymOS) based on businessType. Handles greeting/handoff/unknown directly.",
+    "tags": [
+      "routing",
+      "business-router",
+      "module-dispatch"
+    ],
+    "version": 1
+  },
+  "id": "business-router"
+}

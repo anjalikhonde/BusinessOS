@@ -1,0 +1,289 @@
+{
+  "name": "BUSINESSOS — WhatsApp Webhook Receiver",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "webhook/whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-verify-get",
+      "name": "WhatsApp Webhook Verification (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ],
+      "webhookId": "whatsapp-verify"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook/whatsapp",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "webhook-receive-post",
+      "name": "WhatsApp Inbound Message (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        500
+      ],
+      "webhookId": "whatsapp-inbound"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.query['hub.mode'] }}",
+              "operation": "equal",
+              "value2": "subscribe"
+            }
+          ]
+        }
+      },
+      "id": "verify-challenge",
+      "name": "Is Subscription Challenge?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.query['hub.verify_token'] }}",
+              "operation": "equal",
+              "value2": "={{ $credentials.whatsappVerifyToken }}"
+            }
+          ]
+        }
+      },
+      "id": "verify-token-match",
+      "name": "Verify Token Matches?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        750,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {},
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "responseCode": 200
+      },
+      "id": "respond-challenge",
+      "name": "Return Challenge (200 OK)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "options": {},
+        "respondWith": "text",
+        "responseBody": "Forbidden: Invalid verify token",
+        "responseCode": 403
+      },
+      "id": "respond-forbidden",
+      "name": "Return 403 Forbidden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "options": {},
+        "respondWith": "text",
+        "responseBody": "Bad Request: Missing challenge",
+        "responseCode": 400
+      },
+      "id": "respond-bad-request",
+      "name": "Return 400 Bad Request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        750,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "/*\n  Meta WhatsApp Webhook Signature Verification\n  Reference: https://developers.facebook.com/docs/whatsapp/cloud-api/webhooks/security\n  \n  This is a placeholder implementation. In production, implement HMAC-SHA256\n  verification using the META_APP_SECRET against the raw request body.\n  \n  For now, we log the signature header and proceed.\n  TODO: Implement proper signature verification when Meta credentials are available.\n*/\n\nconst signature = $request.headers['x-hub-signature-256'];\nconst rawBody = $request.rawBody;\n\nconsole.log('Meta Signature Header:', signature);\nconsole.log('Raw Body Length:', rawBody ? rawBody.length : 0);\n\nreturn [{ json: { signatureVerified: false, note: 'Signature verification TODO - implement with META_APP_SECRET' } }];"
+      },
+      "id": "verify-signature",
+      "name": "Verify Meta Signature (TODO)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'accepted', messageId: $json.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.id || 'unknown' }) }}",
+        "responseCode": 200
+      },
+      "id": "respond-accepted",
+      "name": "Acknowledge Receipt (200 OK)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "/*\n  Extract and normalize the inbound WhatsApp message payload\n  into our internal event format for downstream workflows.\n*/\n\nconst entry = $json.entry?.[0];\nconst change = entry?.changes?.[0];\nconst value = change?.value;\nconst messages = value?.messages;\nconst contacts = value?.contacts;\nconst metadata = value?.metadata;\n\nif (!messages || messages.length === 0) {\n  return [{ json: { error: 'No messages in payload', raw: $json } }];\n}\n\nconst msg = messages[0];\nconst contact = contacts?.[0];\n\nconst normalized = {\n  provider: 'whatsapp',\n  providerMessageId: msg.id,\n  businessPhoneNumberId: metadata?.phone_number_id,\n  from: msg.from,\n  messageType: msg.type,\n  text: msg.text?.body || '',\n  interactive: msg.interactive || null,\n  image: msg.image || null,\n  location: msg.location || null,\n  contactName: contact?.profile?.name || null,\n  receivedAt: new Date(parseInt(msg.timestamp) * 1000).toISOString(),\n  rawPayload: $json\n};\n\nreturn [{ json: normalized }];"
+      },
+      "id": "normalize-message",
+      "name": "Normalize Message Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "business-message-normalizer",
+        "options": {}
+      },
+      "id": "execute-normalizer",
+      "name": "Execute Message Normalizer Workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        500
+      ]
+    }
+  ],
+  "connections": {
+    "WhatsApp Webhook Verification (GET)": {
+      "main": [
+        [
+          {
+            "node": "Is Subscription Challenge?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Inbound Message (POST)": {
+      "main": [
+        [
+          {
+            "node": "Verify Meta Signature (TODO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Subscription Challenge?": {
+      "main": [
+        [
+          {
+            "node": "Verify Token Matches?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return 400 Bad Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Token Matches?": {
+      "main": [
+        [
+          {
+            "node": "Return Challenge (200 OK)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return 403 Forbidden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Meta Signature (TODO)": {
+      "main": [
+        [
+          {
+            "node": "Normalize Message Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Message Payload": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge Receipt (200 OK)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Execute Message Normalizer Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Receives Meta WhatsApp Cloud API webhooks. Handles GET verification challenge and POST inbound messages. Normalizes payload and triggers downstream processing.",
+    "tags": [
+      "whatsapp",
+      "webhook",
+      "receiver",
+      "meta"
+    ],
+    "version": 1
+  },
+  "id": "whatsapp-webhook-receiver"
+}

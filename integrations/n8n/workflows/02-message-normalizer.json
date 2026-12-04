@@ -1,0 +1,161 @@
+{
+  "name": "BUSINESSOS — Message Normalizer",
+  "nodes": [
+    {
+      "parameters": {
+        "functionCode": "/*\n  BUSINESSOS — Message Normalizer\n  \n  This workflow receives the raw normalized message from the webhook receiver\n  and performs additional validation, deduplication, and enrichment.\n  \n  Input: Normalized message from webhook receiver\n  Output: Enriched message ready for intent classification\n*/\n\nconst msg = $json;\n\n// Deduplication check using providerMessageId\n// In production, this would check a persistent store (Redis/Firestore)\n// For mock mode, we'll use a simple in-memory set (resets on workflow restart)\nconst processedIds = global.processedMessageIds || new Set();\nglobal.processedMessageIds = processedIds;\n\nconst messageId = msg.providerMessageId;\nif (processedIds.has(messageId)) {\n  console.log(`Duplicate message detected: ${messageId}`);\n  return [{ json: { ...msg, duplicate: true, action: 'skip' } }];\n}\n\nprocessedIds.add(messageId);\n\n// Keep only last 10000 IDs to prevent memory leak\nif (processedIds.size > 10000) {\n  const first = processedIds.values().next().value;\n  processedIds.delete(first);\n}\n\n// Validate required fields\nconst required = ['providerMessageId', 'businessPhoneNumberId', 'from', 'messageType'];\nconst missing = required.filter(f => !msg[f]);\nif (missing.length > 0) {\n  return [{ json: { ...msg, error: `Missing required fields: ${missing.join(', ')}`, action: 'error' } }];\n}\n\n// Enrich with business context placeholder\n// The Business Resolver workflow will fill this in\nconst enriched = {\n  ...msg,\n  duplicate: false,\n  action: 'process',\n  businessId: null,\n  businessType: null,\n  businessName: null,\n  customerId: null,\n  customerName: msg.contactName,\n  conversationState: 'IDLE',\n  draftQuoteId: null,\n  lastProcessedMessageId: messageId,\n  processedAt: new Date().toISOString()\n};\n\nreturn [{ json: enriched }];"
+      },
+      "id": "normalize-and-dedup",
+      "name": "Normalize, Deduplicate & Enrich",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.duplicate }}",
+              "operation": "true"
+            }
+          ]
+        }
+      },
+      "id": "check-duplicate",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ !!$json.error }}",
+              "operation": "true"
+            }
+          ]
+        }
+      },
+      "id": "check-error",
+      "name": "Has Validation Error?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "/*\n  Handle duplicate message - log and stop processing\n*/\nreturn [{ json: { status: 'duplicate_skipped', providerMessageId: $json.providerMessageId } }];"
+      },
+      "id": "handle-duplicate",
+      "name": "Log Duplicate & Stop",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "/*\n  Handle validation error - log and stop processing\n*/\nreturn [{ json: { status: 'validation_error', error: $json.error, providerMessageId: $json.providerMessageId } }];"
+      },
+      "id": "handle-error",
+      "name": "Log Error & Stop",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "business-business-resolver",
+        "options": {}
+      },
+      "id": "execute-resolver",
+      "name": "Execute Business Resolver Workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        750,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Normalize, Deduplicate & Enrich": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Log Duplicate & Stop",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has Validation Error?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Validation Error?": {
+      "main": [
+        [
+          {
+            "node": "Log Error & Stop",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute Business Resolver Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Validates, deduplicates, and enriches inbound WhatsApp messages. Checks providerMessageId for idempotency. Triggers Business Resolver workflow.",
+    "tags": [
+      "normalization",
+      "deduplication",
+      "validation"
+    ],
+    "version": 1
+  },
+  "id": "message-normalizer"
+}
