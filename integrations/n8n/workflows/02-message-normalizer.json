@@ -2,8 +2,19 @@
   "name": "BUSINESSOS — Message Normalizer",
   "nodes": [
     {
+      "parameters": {},
+      "id": "execute-workflow-trigger",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ]
+    },
+    {
       "parameters": {
-        "functionCode": "/*\n  BUSINESSOS — Message Normalizer\n  \n  This workflow receives the raw normalized message from the webhook receiver\n  and performs additional validation, deduplication, and enrichment.\n  \n  Input: Normalized message from webhook receiver\n  Output: Enriched message ready for intent classification\n*/\n\nconst msg = $json;\n\n// Deduplication check using providerMessageId\n// In production, this would check a persistent store (Redis/Firestore)\n// For mock mode, we'll use a simple in-memory set (resets on workflow restart)\nconst processedIds = global.processedMessageIds || new Set();\nglobal.processedMessageIds = processedIds;\n\nconst messageId = msg.providerMessageId;\nif (processedIds.has(messageId)) {\n  console.log(`Duplicate message detected: ${messageId}`);\n  return [{ json: { ...msg, duplicate: true, action: 'skip' } }];\n}\n\nprocessedIds.add(messageId);\n\n// Keep only last 10000 IDs to prevent memory leak\nif (processedIds.size > 10000) {\n  const first = processedIds.values().next().value;\n  processedIds.delete(first);\n}\n\n// Validate required fields\nconst required = ['providerMessageId', 'businessPhoneNumberId', 'from', 'messageType'];\nconst missing = required.filter(f => !msg[f]);\nif (missing.length > 0) {\n  return [{ json: { ...msg, error: `Missing required fields: ${missing.join(', ')}`, action: 'error' } }];\n}\n\n// Enrich with business context placeholder\n// The Business Resolver workflow will fill this in\nconst enriched = {\n  ...msg,\n  duplicate: false,\n  action: 'process',\n  businessId: null,\n  businessType: null,\n  businessName: null,\n  customerId: null,\n  customerName: msg.contactName,\n  conversationState: 'IDLE',\n  draftQuoteId: null,\n  lastProcessedMessageId: messageId,\n  processedAt: new Date().toISOString()\n};\n\nreturn [{ json: enriched }];"
+        "jsCode": "/*\n  BUSINESSOS — Message Normalizer\n  \n  This workflow receives the raw normalized message from the webhook receiver\n  and performs additional validation, deduplication, and enrichment.\n  \n  Input: Normalized message from webhook receiver\n  Output: Enriched message ready for intent classification\n*/\n\nconst msg = $json;\n\n// Deduplication check using providerMessageId\n// In production, this would check a persistent store (Redis/Firestore)\n// For mock mode, we'll use a simple in-memory set (resets on workflow restart)\nconst processedIds = global.processedMessageIds || new Set();\nglobal.processedMessageIds = processedIds;\n\nconst messageId = msg.providerMessageId;\nif (processedIds.has(messageId)) {\n  console.log(`Duplicate message detected: ${messageId}`);\n  return [{ json: { ...msg, duplicate: true, action: 'skip' } }];\n}\n\nprocessedIds.add(messageId);\n\n// Keep only last 10000 IDs to prevent memory leak\nif (processedIds.size > 10000) {\n  const first = processedIds.values().next().value;\n  processedIds.delete(first);\n}\n\n// Validate required fields\nconst required = ['providerMessageId', 'businessPhoneNumberId', 'from', 'messageType'];\nconst missing = required.filter(f => !msg[f]);\nif (missing.length > 0) {\n  return [{ json: { ...msg, error: `Missing required fields: ${missing.join(', ')}`, action: 'error' } }];\n}\n\n// Enrich with business context placeholder\n// The Business Resolver workflow will fill this in\nconst enriched = {\n  ...msg,\n  duplicate: false,\n  action: 'process',\n  businessId: null,\n  businessType: null,\n  businessName: null,\n  customerId: null,\n  customerName: msg.contactName,\n  conversationState: 'IDLE',\n  draftQuoteId: null,\n  lastProcessedMessageId: messageId,\n  processedAt: new Date().toISOString()\n};\n\nreturn [{ json: enriched }];"
       },
       "id": "normalize-and-dedup",
       "name": "Normalize, Deduplicate & Enrich",
@@ -17,12 +28,25 @@
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.duplicate }}",
-              "operation": "true"
+              "id": "c1",
+              "leftValue": "={{ $json.duplicate }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-duplicate",
@@ -37,12 +61,25 @@
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ !!$json.error }}",
-              "operation": "true"
+              "id": "c1",
+              "leftValue": "={{ !!$json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-error",
@@ -56,7 +93,7 @@
     },
     {
       "parameters": {
-        "functionCode": "/*\n  Handle duplicate message - log and stop processing\n*/\nreturn [{ json: { status: 'duplicate_skipped', providerMessageId: $json.providerMessageId } }];"
+        "jsCode": "/*\n  Handle duplicate message - log and stop processing\n*/\nreturn [{ json: { status: 'duplicate_skipped', providerMessageId: $json.providerMessageId } }];"
       },
       "id": "handle-duplicate",
       "name": "Log Duplicate & Stop",
@@ -69,7 +106,7 @@
     },
     {
       "parameters": {
-        "functionCode": "/*\n  Handle validation error - log and stop processing\n*/\nreturn [{ json: { status: 'validation_error', error: $json.error, providerMessageId: $json.providerMessageId } }];"
+        "jsCode": "/*\n  Handle validation error - log and stop processing\n*/\nreturn [{ json: { status: 'validation_error', error: $json.error, providerMessageId: $json.providerMessageId } }];"
       },
       "id": "handle-error",
       "name": "Log Error & Stop",
@@ -82,8 +119,13 @@
     },
     {
       "parameters": {
-        "workflowId": "business-business-resolver",
-        "options": {}
+        "workflowId": {
+          "__rl": true,
+          "value": "business-customer-resolver",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
       },
       "id": "execute-resolver",
       "name": "Execute Business Resolver Workflow",
@@ -96,6 +138,17 @@
     }
   ],
   "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Normalize, Deduplicate & Enrich",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Normalize, Deduplicate & Enrich": {
       "main": [
         [

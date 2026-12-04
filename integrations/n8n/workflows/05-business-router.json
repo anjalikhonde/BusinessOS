@@ -2,8 +2,19 @@
   "name": "BUSINESSOS — Business Router",
   "nodes": [
     {
+      "parameters": {},
+      "id": "execute-workflow-trigger",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ]
+    },
+    {
       "parameters": {
-        "functionCode": "/*\n  BUSINESSOS — Business Router\n  \n  Routes the classified intent to the appropriate module-specific workflow\n  based on businessType and intent.\n*/\n\nconst msg = $json;\nconst businessType = msg.businessType;\nconst intent = msg.intent;\n\nconst routeMap = {\n  kirana: { workflowId: 'business-dukaan-order-workflow', workflowName: 'DukaanOS Order Workflow' },\n  stationery: { workflowId: 'business-stationery-order-workflow', workflowName: 'StationeryOS Order Workflow' },\n  clothing: { workflowId: 'business-clothing-order-workflow', workflowName: 'ClothingOS Order Workflow' },\n  gym: { workflowId: 'business-gym-enquiry-workflow', workflowName: 'GymOS Enquiry Workflow' }\n};\n\nconst route = routeMap[businessType];\n\nif (!route) {\n  return [{ json: { ...msg, error: `Unknown business type: ${businessType}`, action: 'error' } }];\n}\n\nconst noWorkflowIntents = ['greeting', 'human_handoff', 'unknown'];\nif (noWorkflowIntents.includes(intent)) {\n  return [{ json: { ...msg, action: 'handle_directly', route: null } }];\n}\n\nreturn [{ json: { ...msg, route, action: 'route_to_workflow' } }];"
+        "jsCode": "/*\n  BUSINESSOS — Business Router\n  \n  Routes the classified intent to the appropriate module-specific workflow\n  based on businessType and intent.\n*/\n\nconst msg = $json;\nconst businessType = msg.businessType;\nconst intent = msg.intent;\n\nconst routeMap = {\n  kirana: { workflowId: 'dukaan-order-workflow', workflowName: 'DukaanOS Order Workflow' },\n  stationery: { workflowId: 'stationery-order-workflow', workflowName: 'StationeryOS Order Workflow' },\n  clothing: { workflowId: 'clothing-order-workflow', workflowName: 'ClothingOS Order Workflow' },\n  gym: { workflowId: 'gym-enquiry-workflow', workflowName: 'GymOS Enquiry Workflow' }\n};\n\nconst route = routeMap[businessType];\n\nif (!route) {\n  return [{ json: { ...msg, error: `Unknown business type: ${businessType}`, action: 'error' } }];\n}\n\nconst noWorkflowIntents = ['greeting', 'human_handoff', 'unknown'];\nif (noWorkflowIntents.includes(intent)) {\n  return [{ json: { ...msg, action: 'handle_directly', route: null } }];\n}\n\nreturn [{ json: { ...msg, route, action: 'route_to_workflow' } }];"
       },
       "id": "determine-route",
       "name": "Determine Route",
@@ -17,13 +28,24 @@
     {
       "parameters": {
         "conditions": {
-          "string": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.action }}",
-              "operation": "equal",
-              "value2": "route_to_workflow"
+              "id": "c1",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "route_to_workflow",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-route-action",
@@ -37,8 +59,13 @@
     },
     {
       "parameters": {
-        "workflowId": "={{ $json.route.workflowId }}",
-        "options": {}
+        "workflowId": {
+          "__rl": true,
+          "value": "={{ $json.route.workflowId }}",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
       },
       "id": "execute-module-workflow",
       "name": "Execute Module Workflow",
@@ -51,7 +78,7 @@
     },
     {
       "parameters": {
-        "functionCode": "/*\n  Handle intents that don't need module workflow\n*/\nconst msg = $json;\nlet responseText = '';\n\nswitch (msg.intent) {\n  case 'greeting':\n    responseText = `Welcome to ${msg.businessName}! How can I help you today?`;\n    break;\n  case 'human_handoff':\n    responseText = 'I\\'ll connect you with our team. Please hold on.';\n    break;\n  case 'unknown':\n  default:\n    responseText = `I\\'m not sure I understand. Could you please rephrase? You can ask about products, prices, or place an order.`;\n}\n\nreturn [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false } }];"
+        "jsCode": "/*\n  Handle intents that don't need module workflow\n*/\nconst msg = $json;\nlet responseText = '';\n\nswitch (msg.intent) {\n  case 'greeting':\n    responseText = `Welcome to ${msg.businessName}! How can I help you today?`;\n    break;\n  case 'human_handoff':\n    responseText = 'I\\'ll connect you with our team. Please hold on.';\n    break;\n  case 'unknown':\n  default:\n    responseText = `I\\'m not sure I understand. Could you please rephrase? You can ask about products, prices, or place an order.`;\n}\n\nreturn [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false } }];"
       },
       "id": "handle-direct-intent",
       "name": "Handle Direct Intent (Greeting/Unknown/Handoff)",
@@ -64,8 +91,13 @@
     },
     {
       "parameters": {
-        "workflowId": "business-whatsapp-response-sender",
-        "options": {}
+        "workflowId": {
+          "__rl": true,
+          "value": "whatsapp-response-sender",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
       },
       "id": "execute-response-sender",
       "name": "Execute WhatsApp Response Sender",
@@ -78,6 +110,17 @@
     }
   ],
   "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Determine Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Determine Route": {
       "main": [
         [

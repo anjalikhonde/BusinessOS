@@ -2,8 +2,19 @@
   "name": "BUSINESSOS — WhatsApp Response Sender",
   "nodes": [
     {
+      "parameters": {},
+      "id": "execute-workflow-trigger",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ]
+    },
+    {
       "parameters": {
-        "functionCode": "/*\n  BUSINESSOS — WhatsApp Response Sender\n  \n  Sends formatted responses back to the customer via WhatsApp Cloud API.\n  Supports text messages and interactive buttons/lists.\n*/\n\nconst msg = $json;\nconst mockMode = process.env.MOCK_MODE === 'true';\nconst responseText = msg.responseText || '';\nconst to = msg.from;\nconst businessPhoneNumberId = msg.businessPhoneNumberId;\n\nif (!responseText) {\n  console.log('No response text to send');\n  return [{ json: { ...msg, sent: false, reason: 'No response text' } }];\n}\n\nconsole.log(`[MOCK] Sending WhatsApp to ${to}: ${responseText.substring(0, 100)}...`);\n\nif (mockMode) {\n  // In mock mode, just log and return success\n  return [{ json: { ...msg, sent: true, messageId: `mock-${Date.now()}`, sentAt: new Date().toISOString(), mock: true } }];\n}\n\n// Production: Call Meta WhatsApp Cloud API\n// POST https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages\n// Headers: Authorization: Bearer {WHATSAPP_ACCESS_TOKEN}, Content-Type: application/json\n// Body: { messaging_product: 'whatsapp', to, type: 'text', text: { body: responseText } }\n\n// const response = await fetch(`https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION}/${businessPhoneNumberId}/messages`, {\n//   method: 'POST',\n//   headers: { 'Authorization': `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },\n//   body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: responseText } })\n// });\n// const result = await response.json();\n\nreturn [{ json: { ...msg, sent: true, messageId: 'production-message-id', sentAt: new Date().toISOString(), mock: false } }];"
+        "jsCode": "/*\n  BUSINESSOS — WhatsApp Response Sender\n  \n  Sends formatted responses back to the customer via WhatsApp Cloud API.\n  Supports text messages and interactive buttons/lists.\n*/\n\nconst msg = $json;\nconst mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired.\nconst responseText = msg.responseText || '';\nconst to = msg.from;\nconst businessPhoneNumberId = msg.businessPhoneNumberId;\n\nif (!responseText) {\n  console.log('No response text to send');\n  return [{ json: { ...msg, sent: false, reason: 'No response text' } }];\n}\n\nconsole.log(`[MOCK] Sending WhatsApp to ${to}: ${responseText.substring(0, 100)}...`);\n\nif (mockMode) {\n  // In mock mode, just log and return success\n  return [{ json: { ...msg, sent: true, messageId: `mock-${Date.now()}`, sentAt: new Date().toISOString(), mock: true } }];\n}\n\n// Production: Call Meta WhatsApp Cloud API\n// POST https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages\n// Headers: Authorization: Bearer {WHATSAPP_ACCESS_TOKEN}, Content-Type: application/json\n// Body: { messaging_product: 'whatsapp', to, type: 'text', text: { body: responseText } }\n\n// const response = await fetch(`https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION}/${businessPhoneNumberId}/messages`, {\n//   method: 'POST',\n//   headers: { 'Authorization': `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },\n//   body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: responseText } })\n// });\n// const result = await response.json();\n\nreturn [{ json: { ...msg, sent: true, messageId: 'production-message-id', sentAt: new Date().toISOString(), mock: false } }];"
       },
       "id": "send-response",
       "name": "Send WhatsApp Response",
@@ -17,12 +28,25 @@
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.sent }}",
-              "operation": "true"
+              "id": "c1",
+              "leftValue": "={{ $json.sent }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-sent",
@@ -36,7 +60,7 @@
     },
     {
       "parameters": {
-        "functionCode": "/*\n  Handle send failure - log and potentially retry\n*/\nconst msg = $json;\nconsole.error(`Failed to send WhatsApp message to ${msg.from}: ${msg.error || 'Unknown error'}`);\nreturn [{ json: { ...msg, sendFailed: true, error: msg.error || 'Send failed' } }];"
+        "jsCode": "/*\n  Handle send failure - log and potentially retry\n*/\nconst msg = $json;\nconsole.error(`Failed to send WhatsApp message to ${msg.from}: ${msg.error || 'Unknown error'}`);\nreturn [{ json: { ...msg, sendFailed: true, error: msg.error || 'Send failed' } }];"
       },
       "id": "handle-send-failure",
       "name": "Handle Send Failure",
@@ -49,7 +73,7 @@
     },
     {
       "parameters": {
-        "functionCode": "/*\n  Update conversation state after successful send\n*/\nconst msg = $json;\nconst conversationStore = global.conversationStore || new Map();\nconst key = `${msg.businessId}:${msg.customerPhone}`;\nconst state = conversationStore.get(key) || {};\nstate.lastMessageSent = msg.responseText;\nstate.lastMessageSentAt = new Date().toISOString();\nstate.lastProcessedMessageId = msg.providerMessageId;\nconversationStore.set(key, state);\nreturn [{ json: { ...msg, conversationStateUpdated: true } }];"
+        "jsCode": "/*\n  Update conversation state after successful send\n*/\nconst msg = $json;\nconst conversationStore = global.conversationStore || new Map();\nconst key = `${msg.businessId}:${msg.customerPhone}`;\nconst state = conversationStore.get(key) || {};\nstate.lastMessageSent = msg.responseText;\nstate.lastMessageSentAt = new Date().toISOString();\nstate.lastProcessedMessageId = msg.providerMessageId;\nconversationStore.set(key, state);\nreturn [{ json: { ...msg, conversationStateUpdated: true } }];"
       },
       "id": "update-conversation-state",
       "name": "Update Conversation State",
@@ -62,6 +86,17 @@
     }
   ],
   "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Send WhatsApp Response": {
       "main": [
         [

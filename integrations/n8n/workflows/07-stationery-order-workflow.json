@@ -2,8 +2,19 @@
   "name": "BUSINESSOS — StationeryOS Order Workflow",
   "nodes": [
     {
+      "parameters": {},
+      "id": "execute-workflow-trigger",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ]
+    },
+    {
       "parameters": {
-        "functionCode": "/*\n  BUSINESSOS — StationeryOS Order Workflow\n  Handles stationery/books ordering flow.\n*/\n\nconst msg = $json;\nconst mockMode = process.env.MOCK_MODE === 'true';\nconst extractedItems = msg.extractedItems || [];\nconst conversationState = msg.conversationState;\nconst intent = msg.intent;\n\nconst stationeryProducts = [\n  { id: 'STN-001', category: 'Notebooks & Registers', name: 'Single Line Notebook 100 Pages', brand: 'Demo Paper', pricePaise: 3500, unit: 'piece', stockQuantity: 120, searchAliases: ['notebook', 'single line', '100 pages'] },\n  { id: 'STN-002', category: 'Notebooks & Registers', name: 'Four Line Notebook 100 Pages', brand: 'Demo Paper', pricePaise: 3800, unit: 'piece', stockQuantity: 80, searchAliases: ['notebook', 'four line', '100 pages'] },\n  { id: 'STN-003', category: 'Notebooks & Registers', name: 'Square Notebook 100 Pages', brand: 'Demo Paper', pricePaise: 4000, unit: 'piece', stockQuantity: 70, searchAliases: ['notebook', 'square', 'math notebook'] },\n  { id: 'STN-004', category: 'Notebooks & Registers', name: 'Long Notebook 200 Pages', brand: 'Demo Paper', pricePaise: 6500, unit: 'piece', stockQuantity: 65, searchAliases: ['notebook', 'long', '200 pages'] },\n  { id: 'STN-005', category: 'Notebooks & Registers', name: 'A4 Register 300 Pages', brand: 'Demo Paper', pricePaise: 14500, unit: 'piece', stockQuantity: 35, searchAliases: ['register', 'a4', '300 pages'] },\n  { id: 'STN-011', category: 'Pens & Pencils', name: 'Blue Ball Pen', brand: 'Demo Write', pricePaise: 1000, unit: 'piece', stockQuantity: 250, searchAliases: ['pen', 'blue pen', 'ball pen'] },\n  { id: 'STN-012', category: 'Pens & Pencils', name: 'Black Ball Pen', brand: 'Demo Write', pricePaise: 1000, unit: 'piece', stockQuantity: 200, searchAliases: ['pen', 'black pen', 'ball pen'] },\n  { id: 'STN-014', category: 'Pens & Pencils', name: 'Gel Pen Blue', brand: 'Demo Write', pricePaise: 1500, unit: 'piece', stockQuantity: 120, searchAliases: ['gel pen', 'blue gel'] },\n  { id: 'STN-016', category: 'Pens & Pencils', name: 'HB Pencil', brand: 'Demo Write', pricePaise: 500, unit: 'piece', stockQuantity: 300, searchAliases: ['pencil', 'hb pencil'] },\n  { id: 'STN-021', category: 'Paper Products', name: 'A4 Copier Paper 500 Sheets', brand: 'Demo Paper', pricePaise: 28500, unit: 'ream', stockQuantity: 30, searchAliases: ['paper', 'a4 paper', 'copier paper', 'ream'] },\n  { id: 'STN-022', category: 'Paper Products', name: 'A3 Paper Pack', brand: 'Demo Paper', pricePaise: 16000, unit: 'packet', stockQuantity: 20, searchAliases: ['a3 paper', 'paper'] },\n  { id: 'STN-024', category: 'Paper Products', name: 'Sticky Notes', brand: 'Demo Office', pricePaise: 4500, unit: 'packet', stockQuantity: 55, searchAliases: ['sticky notes', 'post it', 'notes'] },\n  { id: 'STN-029', category: 'Office Supplies', name: 'Stapler Small', brand: 'Demo Office', pricePaise: 7500, unit: 'piece', stockQuantity: 25, searchAliases: ['stapler'] },\n  { id: 'STN-033', category: 'Office Supplies', name: 'Transparent Tape', brand: 'Demo Office', pricePaise: 2000, unit: 'piece', stockQuantity: 70, searchAliases: ['tape', 'transparent tape', 'cello tape'] },\n  { id: 'STN-037', category: 'Geometry Supplies', name: 'Geometry Box Basic', brand: 'Demo School', pricePaise: 9500, unit: 'box', stockQuantity: 40, searchAliases: ['geometry box', 'compass', 'geometry'] }\n];\n\nfunction searchProducts(query) {\n  const q = query.toLowerCase();\n  return stationeryProducts.filter(p => {\n    const name = p.name.toLowerCase();\n    const brand = (p.brand || '').toLowerCase();\n    const aliases = (p.searchAliases || []).map(a => a.toLowerCase());\n    return name.includes(q) || brand.includes(q) || aliases.some(a => a.includes(q) || q.includes(a));\n  });\n}\n\nconst resolvedItems = [];\nconst ambiguities = [];\nconst notFound = [];\n\nfor (const item of extractedItems) {\n  const matches = searchProducts(item.productQuery);\n  if (matches.length === 0) { notFound.push(item.productQuery); continue; }\n  if (matches.length === 1) {\n    const p = matches[0];\n    const qty = item.quantity || 1;\n    const available = p.stockQuantity || 0;\n    resolvedItems.push({ productId: p.id, productName: p.name, brand: p.brand, category: p.category, requestedQuantity: qty, requestedUnit: item.unit || p.unit, availableQuantity: available, unitPricePaise: p.pricePaise, unit: p.unit, lineTotalPaise: p.pricePaise * qty, inStock: available >= qty, matchType: 'exact' });\n  } else {\n    ambiguities.push({ query: item.productQuery, requestedQuantity: item.quantity || 1, matches: matches.map(p => ({ productId: p.id, name: p.name, brand: p.brand, unit: p.unit, pricePaise: p.pricePaise, stock: p.stockQuantity })) });\n  }\n}\n\nconst subtotalPaise = resolvedItems.reduce((sum, i) => sum + i.lineTotalPaise, 0);\nconst outOfStockItems = resolvedItems.filter(i => !i.inStock);\n\nlet nextAction = 'present_summary';\nlet missingInfo = [...msg.missingInformation];\nif (notFound.length > 0) { nextAction = 'clarify_not_found'; missingInfo.push(...notFound.map(q => `Product not found: ${q}`)); }\nif (ambiguities.length > 0) { nextAction = 'clarify_ambiguous'; missingInfo.push(...ambiguities.map(a => `Multiple matches for \"${a.query}\"`)); }\nif (outOfStockItems.length > 0) { nextAction = 'clarify_stock'; missingInfo.push(...outOfStockItems.map(i => `${i.productName}: only ${i.availableQuantity} ${i.unit} available (requested ${i.requestedQuantity})`)); }\nif (intent === 'create_order' && conversationState === 'AWAITING_CONFIRMATION' && msg.customerConfirmation === true) { nextAction = 'commit_order'; }\nif (resolvedItems.length > 0 && ambiguities.length === 0 && notFound.length === 0 && outOfStockItems.length === 0 && conversationState !== 'AWAITING_CONFIRMATION') { nextAction = 'await_confirmation'; }\n\nconst result = { ...msg, module: 'stationery', resolvedItems, ambiguities, notFound, subtotalPaise, totalPaise: subtotalPaise, nextAction, missingInformation: missingInfo, requiresClarification: nextAction.startsWith('clarify'), quoteId: msg.draftQuoteId || `quote-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };\nreturn [{ json: result }];"
+        "jsCode": "/*\n  BUSINESSOS — StationeryOS Order Workflow\n  Handles stationery/books ordering flow.\n*/\n\nconst msg = $json;\nconst mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired.\nconst extractedItems = msg.extractedItems || [];\nconst conversationState = msg.conversationState;\nconst intent = msg.intent;\n\nconst stationeryProducts = [\n  { id: 'STN-001', category: 'Notebooks & Registers', name: 'Single Line Notebook 100 Pages', brand: 'Demo Paper', pricePaise: 3500, unit: 'piece', stockQuantity: 120, searchAliases: ['notebook', 'single line', '100 pages'] },\n  { id: 'STN-002', category: 'Notebooks & Registers', name: 'Four Line Notebook 100 Pages', brand: 'Demo Paper', pricePaise: 3800, unit: 'piece', stockQuantity: 80, searchAliases: ['notebook', 'four line', '100 pages'] },\n  { id: 'STN-003', category: 'Notebooks & Registers', name: 'Square Notebook 100 Pages', brand: 'Demo Paper', pricePaise: 4000, unit: 'piece', stockQuantity: 70, searchAliases: ['notebook', 'square', 'math notebook'] },\n  { id: 'STN-004', category: 'Notebooks & Registers', name: 'Long Notebook 200 Pages', brand: 'Demo Paper', pricePaise: 6500, unit: 'piece', stockQuantity: 65, searchAliases: ['notebook', 'long', '200 pages'] },\n  { id: 'STN-005', category: 'Notebooks & Registers', name: 'A4 Register 300 Pages', brand: 'Demo Paper', pricePaise: 14500, unit: 'piece', stockQuantity: 35, searchAliases: ['register', 'a4', '300 pages'] },\n  { id: 'STN-011', category: 'Pens & Pencils', name: 'Blue Ball Pen', brand: 'Demo Write', pricePaise: 1000, unit: 'piece', stockQuantity: 250, searchAliases: ['pen', 'blue pen', 'ball pen'] },\n  { id: 'STN-012', category: 'Pens & Pencils', name: 'Black Ball Pen', brand: 'Demo Write', pricePaise: 1000, unit: 'piece', stockQuantity: 200, searchAliases: ['pen', 'black pen', 'ball pen'] },\n  { id: 'STN-014', category: 'Pens & Pencils', name: 'Gel Pen Blue', brand: 'Demo Write', pricePaise: 1500, unit: 'piece', stockQuantity: 120, searchAliases: ['gel pen', 'blue gel'] },\n  { id: 'STN-016', category: 'Pens & Pencils', name: 'HB Pencil', brand: 'Demo Write', pricePaise: 500, unit: 'piece', stockQuantity: 300, searchAliases: ['pencil', 'hb pencil'] },\n  { id: 'STN-021', category: 'Paper Products', name: 'A4 Copier Paper 500 Sheets', brand: 'Demo Paper', pricePaise: 28500, unit: 'ream', stockQuantity: 30, searchAliases: ['paper', 'a4 paper', 'copier paper', 'ream'] },\n  { id: 'STN-022', category: 'Paper Products', name: 'A3 Paper Pack', brand: 'Demo Paper', pricePaise: 16000, unit: 'packet', stockQuantity: 20, searchAliases: ['a3 paper', 'paper'] },\n  { id: 'STN-024', category: 'Paper Products', name: 'Sticky Notes', brand: 'Demo Office', pricePaise: 4500, unit: 'packet', stockQuantity: 55, searchAliases: ['sticky notes', 'post it', 'notes'] },\n  { id: 'STN-029', category: 'Office Supplies', name: 'Stapler Small', brand: 'Demo Office', pricePaise: 7500, unit: 'piece', stockQuantity: 25, searchAliases: ['stapler'] },\n  { id: 'STN-033', category: 'Office Supplies', name: 'Transparent Tape', brand: 'Demo Office', pricePaise: 2000, unit: 'piece', stockQuantity: 70, searchAliases: ['tape', 'transparent tape', 'cello tape'] },\n  { id: 'STN-037', category: 'Geometry Supplies', name: 'Geometry Box Basic', brand: 'Demo School', pricePaise: 9500, unit: 'box', stockQuantity: 40, searchAliases: ['geometry box', 'compass', 'geometry'] }\n];\n\nfunction searchProducts(query) {\n  const q = query.toLowerCase();\n  return stationeryProducts.filter(p => {\n    const name = p.name.toLowerCase();\n    const brand = (p.brand || '').toLowerCase();\n    const aliases = (p.searchAliases || []).map(a => a.toLowerCase());\n    return name.includes(q) || brand.includes(q) || aliases.some(a => a.includes(q) || q.includes(a));\n  });\n}\n\nconst resolvedItems = [];\nconst ambiguities = [];\nconst notFound = [];\n\nfor (const item of extractedItems) {\n  const matches = searchProducts(item.productQuery);\n  if (matches.length === 0) { notFound.push(item.productQuery); continue; }\n  if (matches.length === 1) {\n    const p = matches[0];\n    const qty = item.quantity || 1;\n    const available = p.stockQuantity || 0;\n    resolvedItems.push({ productId: p.id, productName: p.name, brand: p.brand, category: p.category, requestedQuantity: qty, requestedUnit: item.unit || p.unit, availableQuantity: available, unitPricePaise: p.pricePaise, unit: p.unit, lineTotalPaise: p.pricePaise * qty, inStock: available >= qty, matchType: 'exact' });\n  } else {\n    ambiguities.push({ query: item.productQuery, requestedQuantity: item.quantity || 1, matches: matches.map(p => ({ productId: p.id, name: p.name, brand: p.brand, unit: p.unit, pricePaise: p.pricePaise, stock: p.stockQuantity })) });\n  }\n}\n\nconst subtotalPaise = resolvedItems.reduce((sum, i) => sum + i.lineTotalPaise, 0);\nconst outOfStockItems = resolvedItems.filter(i => !i.inStock);\n\nlet nextAction = 'present_summary';\nlet missingInfo = [...msg.missingInformation];\nif (notFound.length > 0) { nextAction = 'clarify_not_found'; missingInfo.push(...notFound.map(q => `Product not found: ${q}`)); }\nif (ambiguities.length > 0) { nextAction = 'clarify_ambiguous'; missingInfo.push(...ambiguities.map(a => `Multiple matches for \"${a.query}\"`)); }\nif (outOfStockItems.length > 0) { nextAction = 'clarify_stock'; missingInfo.push(...outOfStockItems.map(i => `${i.productName}: only ${i.availableQuantity} ${i.unit} available (requested ${i.requestedQuantity})`)); }\nif (intent === 'create_order' && conversationState === 'AWAITING_CONFIRMATION' && msg.customerConfirmation === true) { nextAction = 'commit_order'; }\nif (resolvedItems.length > 0 && ambiguities.length === 0 && notFound.length === 0 && outOfStockItems.length === 0 && conversationState !== 'AWAITING_CONFIRMATION') { nextAction = 'await_confirmation'; }\n\nconst result = { ...msg, module: 'stationery', resolvedItems, ambiguities, notFound, subtotalPaise, totalPaise: subtotalPaise, nextAction, missingInformation: missingInfo, requiresClarification: nextAction.startsWith('clarify'), quoteId: msg.draftQuoteId || `quote-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };\nreturn [{ json: result }];"
       },
       "id": "process-stationery-order",
       "name": "Process Stationery Order",
@@ -17,13 +28,24 @@
     {
       "parameters": {
         "conditions": {
-          "string": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.nextAction }}",
-              "operation": "equal",
-              "value2": "clarify_not_found"
+              "id": "c1",
+              "leftValue": "={{ $json.nextAction }}",
+              "rightValue": "clarify_not_found",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-clarify-notfound",
@@ -38,13 +60,24 @@
     {
       "parameters": {
         "conditions": {
-          "string": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.nextAction }}",
-              "operation": "equal",
-              "value2": "clarify_ambiguous"
+              "id": "c1",
+              "leftValue": "={{ $json.nextAction }}",
+              "rightValue": "clarify_ambiguous",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-clarify-ambiguous",
@@ -59,13 +92,24 @@
     {
       "parameters": {
         "conditions": {
-          "string": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.nextAction }}",
-              "operation": "equal",
-              "value2": "clarify_stock"
+              "id": "c1",
+              "leftValue": "={{ $json.nextAction }}",
+              "rightValue": "clarify_stock",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-clarify-stock",
@@ -80,13 +124,24 @@
     {
       "parameters": {
         "conditions": {
-          "string": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.nextAction }}",
-              "operation": "equal",
-              "value2": "await_confirmation"
+              "id": "c1",
+              "leftValue": "={{ $json.nextAction }}",
+              "rightValue": "await_confirmation",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-await-confirm",
@@ -101,13 +156,24 @@
     {
       "parameters": {
         "conditions": {
-          "string": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.nextAction }}",
-              "operation": "equal",
-              "value2": "commit_order"
+              "id": "c1",
+              "leftValue": "={{ $json.nextAction }}",
+              "rightValue": "commit_order",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-commit-order",
@@ -121,7 +187,7 @@
     },
     {
       "parameters": {
-        "functionCode": "const msg = $json; const notFound = msg.notFound.join(', '); const responseText = `I couldn't find \"${notFound}\" in our catalogue. Could you please check the name or describe the item? You can also browse our categories: Notebooks, Pens & Pencils, Paper Products, Office Supplies, Geometry, Art & Craft, School Supplies, Books.`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'CLARIFYING_PRODUCT' } }];"
+        "jsCode": "const msg = $json; const notFound = msg.notFound.join(', '); const responseText = `I couldn't find \"${notFound}\" in our catalogue. Could you please check the name or describe the item? You can also browse our categories: Notebooks, Pens & Pencils, Paper Products, Office Supplies, Geometry, Art & Craft, School Supplies, Books.`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'CLARIFYING_PRODUCT' } }];"
       },
       "id": "clarify-notfound",
       "name": "Clarify: Product Not Found",
@@ -134,7 +200,7 @@
     },
     {
       "parameters": {
-        "functionCode": "const msg = $json; const amb = msg.ambiguities[0]; const options = amb.matches.map((m, i) => `${i + 1}. ${m.name} (${m.brand}) - \\u20b9${(m.pricePaise/100).toFixed(0)}/${m.unit} [${m.stock} in stock]`).join('\\n'); const responseText = `I found multiple matches for \"${amb.query}\":\\n\\n${options}\\n\\nPlease reply with the number (1-${amb.matches.length}) or describe which one you'd like.`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'CLARIFYING_PRODUCT', pendingAmbiguity: amb } }];"
+        "jsCode": "const msg = $json; const amb = msg.ambiguities[0]; const options = amb.matches.map((m, i) => `${i + 1}. ${m.name} (${m.brand}) - \\u20b9${(m.pricePaise/100).toFixed(0)}/${m.unit} [${m.stock} in stock]`).join('\\n'); const responseText = `I found multiple matches for \"${amb.query}\":\\n\\n${options}\\n\\nPlease reply with the number (1-${amb.matches.length}) or describe which one you'd like.`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'CLARIFYING_PRODUCT', pendingAmbiguity: amb } }];"
       },
       "id": "clarify-ambiguous",
       "name": "Clarify: Ambiguous Match",
@@ -147,7 +213,7 @@
     },
     {
       "parameters": {
-        "functionCode": "const msg = $json; const issues = msg.outOfStockItems.map(i => `\\u2022 ${i.productName}: only ${i.availableQuantity} ${i.unit} available (you asked for ${i.requestedQuantity})`).join('\\n'); const responseText = `Some items have limited stock:\\n\\n${issues}\\n\\nWould you like to adjust quantities or proceed with available stock?`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'CLARIFYING_QUANTITY' } }];"
+        "jsCode": "const msg = $json; const issues = msg.outOfStockItems.map(i => `\\u2022 ${i.productName}: only ${i.availableQuantity} ${i.unit} available (you asked for ${i.requestedQuantity})`).join('\\n'); const responseText = `Some items have limited stock:\\n\\n${issues}\\n\\nWould you like to adjust quantities or proceed with available stock?`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'CLARIFYING_QUANTITY' } }];"
       },
       "id": "clarify-stock",
       "name": "Clarify: Stock Issue",
@@ -160,7 +226,7 @@
     },
     {
       "parameters": {
-        "functionCode": "const msg = $json; const lines = msg.resolvedItems.map((item, i) => { const price = (item.unitPricePaise / 100).toFixed(2); const total = (item.lineTotalPaise / 100).toFixed(2); return `${i + 1}. ${item.productName} \\u2014 ${item.requestedQuantity} ${item.requestedUnit} \\u2014 \\u20b9${price} \\u00d7 ${item.requestedQuantity} = \\u20b9${total}`; }).join('\\n'); const total = (msg.totalPaise / 100).toFixed(2); const responseText = `Here is your order summary for ${msg.businessName}:\\n\\n${lines}\\n\\nTotal: \\u20b9${total}\\n\\nWould you like to confirm this order? Reply \"Yes\" to confirm or \"No\" to cancel.`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: true, conversationState: 'AWAITING_CONFIRMATION' } }];"
+        "jsCode": "const msg = $json; const lines = msg.resolvedItems.map((item, i) => { const price = (item.unitPricePaise / 100).toFixed(2); const total = (item.lineTotalPaise / 100).toFixed(2); return `${i + 1}. ${item.productName} \\u2014 ${item.requestedQuantity} ${item.requestedUnit} \\u2014 \\u20b9${price} \\u00d7 ${item.requestedQuantity} = \\u20b9${total}`; }).join('\\n'); const total = (msg.totalPaise / 100).toFixed(2); const responseText = `Here is your order summary for ${msg.businessName}:\\n\\n${lines}\\n\\nTotal: \\u20b9${total}\\n\\nWould you like to confirm this order? Reply \"Yes\" to confirm or \"No\" to cancel.`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: true, conversationState: 'AWAITING_CONFIRMATION' } }];"
       },
       "id": "generate-summary",
       "name": "Generate Order Summary",
@@ -173,7 +239,7 @@
     },
     {
       "parameters": {
-        "functionCode": "const msg = $json; const mockMode = process.env.MOCK_MODE === 'true'; if (mockMode) { const orderId = `ORD-${msg.businessId.slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`; const conversationStore = global.conversationStore || new Map(); const key = `${msg.businessId}:${msg.customerPhone}`; const state = conversationStore.get(key) || {}; state.conversationState = 'ORDER_CONFIRMED'; state.draftQuoteId = null; state.collectedItems = []; state.lastOrderId = orderId; state.updatedAt = new Date().toISOString(); conversationStore.set(key, state); const responseText = `Your order has been confirmed!\\n\\nOrder ID: ${orderId}\\nTotal: \\u20b9${(msg.totalPaise/100).toFixed(2)}\\nStatus: Confirmed\\n\\nThank you for shopping with ${msg.businessName}!`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, orderId, orderStatus: 'confirmed', conversationState: 'ORDER_CONFIRMED' } }]; } return [{ json: { ...msg, action: 'send_response', responseText: 'Order committed (production mode)', needsConfirmation: false } }];"
+        "jsCode": "const msg = $json; const mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired. if (mockMode) { const orderId = `ORD-${msg.businessId.slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`; const conversationStore = global.conversationStore || new Map(); const key = `${msg.businessId}:${msg.customerPhone}`; const state = conversationStore.get(key) || {}; state.conversationState = 'ORDER_CONFIRMED'; state.draftQuoteId = null; state.collectedItems = []; state.lastOrderId = orderId; state.updatedAt = new Date().toISOString(); conversationStore.set(key, state); const responseText = `Your order has been confirmed!\\n\\nOrder ID: ${orderId}\\nTotal: \\u20b9${(msg.totalPaise/100).toFixed(2)}\\nStatus: Confirmed\\n\\nThank you for shopping with ${msg.businessName}!`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, orderId, orderStatus: 'confirmed', conversationState: 'ORDER_CONFIRMED' } }]; } return [{ json: { ...msg, action: 'send_response', responseText: 'Order committed (production mode)', needsConfirmation: false } }];"
       },
       "id": "commit-order",
       "name": "Commit Order (Mock/Production)",
@@ -186,7 +252,7 @@
     },
     {
       "parameters": {
-        "functionCode": "const msg = $json; let responseText = ''; if (msg.intent === 'product_search' && msg.resolvedItems.length > 0) { const items = msg.resolvedItems.slice(0, 10).map((item, i) => { const price = (item.unitPricePaise / 100).toFixed(2); const stock = item.inStock ? `\\u2705 ${item.availableQuantity} ${item.unit} available` : `\\u274c Out of stock`; return `${i + 1}. ${item.productName} (${item.brand}) \\u2014 \\u20b9${price}/${item.unit} \\u2014 ${stock}`; }).join('\\n'); responseText = `Here are the matching products:\\n\\n${items}\\n\\nWould you like to order any of these?`; } else if (msg.intent === 'price_enquiry' && msg.resolvedItems.length > 0) { const item = msg.resolvedItems[0]; const price = (item.unitPricePaise / 100).toFixed(2); responseText = `${item.productName} (${item.brand}) is priced at \\u20b9${price} per ${item.unit}.`; } else if (msg.intent === 'stock_enquiry' && msg.resolvedItems.length > 0) { const item = msg.resolvedItems[0]; const stock = item.inStock ? `\\u2705 ${item.availableQuantity} ${item.unit} in stock` : '\\u274c Currently out of stock'; responseText = `${item.productName}: ${stock}`; } else { responseText = 'I couldn\\'t find any matching products. Could you try a different search term?'; } return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'IDLE' } }];"
+        "jsCode": "const msg = $json; let responseText = ''; if (msg.intent === 'product_search' && msg.resolvedItems.length > 0) { const items = msg.resolvedItems.slice(0, 10).map((item, i) => { const price = (item.unitPricePaise / 100).toFixed(2); const stock = item.inStock ? `\\u2705 ${item.availableQuantity} ${item.unit} available` : `\\u274c Out of stock`; return `${i + 1}. ${item.productName} (${item.brand}) \\u2014 \\u20b9${price}/${item.unit} \\u2014 ${stock}`; }).join('\\n'); responseText = `Here are the matching products:\\n\\n${items}\\n\\nWould you like to order any of these?`; } else if (msg.intent === 'price_enquiry' && msg.resolvedItems.length > 0) { const item = msg.resolvedItems[0]; const price = (item.unitPricePaise / 100).toFixed(2); responseText = `${item.productName} (${item.brand}) is priced at \\u20b9${price} per ${item.unit}.`; } else if (msg.intent === 'stock_enquiry' && msg.resolvedItems.length > 0) { const item = msg.resolvedItems[0]; const stock = item.inStock ? `\\u2705 ${item.availableQuantity} ${item.unit} in stock` : '\\u274c Currently out of stock'; responseText = `${item.productName}: ${stock}`; } else { responseText = 'I couldn\\'t find any matching products. Could you try a different search term?'; } return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, conversationState: 'IDLE' } }];"
       },
       "id": "handle-enquiry",
       "name": "Handle Search/Price/Stock Enquiry",
@@ -199,8 +265,13 @@
     },
     {
       "parameters": {
-        "workflowId": "business-whatsapp-response-sender",
-        "options": {}
+        "workflowId": {
+          "__rl": true,
+          "value": "whatsapp-response-sender",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
       },
       "id": "execute-response-sender",
       "name": "Execute WhatsApp Response Sender",
@@ -213,6 +284,17 @@
     }
   ],
   "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Process Stationery Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Process Stationery Order": {
       "main": [
         [

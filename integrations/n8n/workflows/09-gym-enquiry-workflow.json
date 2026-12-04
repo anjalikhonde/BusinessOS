@@ -2,8 +2,19 @@
   "name": "BUSINESSOS — GymOS Enquiry Workflow",
   "nodes": [
     {
+      "parameters": {},
+      "id": "execute-workflow-trigger",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ]
+    },
+    {
       "parameters": {
-        "functionCode": "/*\n  BUSINESSOS — GymOS Enquiry Workflow\n  Handles gym membership enquiries and lead registration.\n*/\n\nconst msg = $json;\nconst mockMode = process.env.MOCK_MODE === 'true';\nconst extractedItems = msg.extractedItems || [];\nconst conversationState = msg.conversationState;\nconst intent = msg.intent;\n\nconst gymPlans = [\n  { id: 'GYM-001', name: 'Daily Pass', durationValue: 1, durationUnit: 'day', pricePaise: 15000, benefits: ['Access to gym floor for one day', 'Use of standard equipment during staffed hours'], active: true },\n  { id: 'GYM-002', name: 'Monthly Plan', durationValue: 1, durationUnit: 'month', pricePaise: 120000, benefits: ['Gym floor access for 30 days', 'Basic fitness orientation', 'Locker use subject to availability'], active: true },\n  { id: 'GYM-003', name: 'Quarterly Plan', durationValue: 3, durationUnit: 'month', pricePaise: 300000, benefits: ['Gym floor access for 90 days', 'One fitness assessment', 'Basic workout guidance'], active: true },\n  { id: 'GYM-004', name: 'Half-Yearly Plan', durationValue: 6, durationUnit: 'month', pricePaise: 540000, benefits: ['Gym floor access for 180 days', 'Two fitness assessments', 'Basic workout guidance'], active: true },\n  { id: 'GYM-005', name: 'Annual Plan', durationValue: 1, durationUnit: 'year', pricePaise: 900000, benefits: ['Gym floor access for 365 days', 'Periodic fitness assessments', 'Basic workout guidance'], active: true }\n];\n\nconst activePlans = gymPlans.filter(p => p.active);\n\nlet responseText = '';\nlet nextAction = 'send_response';\nlet needsConfirmation = false;\nlet newConversationState = conversationState;\nlet leadData = msg.leadData || {};\n\nif (intent === 'membership_enquiry' || intent === 'product_search') {\n  const lines = activePlans.map((plan, i) => {\n    const price = (plan.pricePaise / 100).toLocaleString('en-IN');\n    const duration = `${plan.durationValue} ${plan.durationUnit}${plan.durationValue > 1 ? 's' : ''}`;\n    return `${i + 1}. ${plan.name} — ${duration} — \\u20b9${price}`;\n  }).join('\\n');\n  responseText = `Here are our membership plans at ${msg.businessName}:\\n\\n${lines}\\n\\nWould you like details about any specific plan? Reply with the plan number (1-${activePlans.length}) or ask me about benefits.`;\n  newConversationState = 'PLAN_ENQUIRY';\n}\nelse if (intent === 'membership_registration' || (intent === 'create_order' && extractedItems.length > 0)) {\n  // Customer wants to register for a plan\n  let selectedPlan = null;\n  \n  // Try to find plan from extracted items\n  for (const item of extractedItems) {\n    const planMatch = activePlans.find(p => p.name.toLowerCase().includes(item.productQuery.toLowerCase()) || item.productQuery.toLowerCase().includes(p.name.toLowerCase()));\n    if (planMatch) { selectedPlan = planMatch; break; }\n  }\n  \n  if (!selectedPlan && extractedItems.length > 0) {\n    // Try matching by number\n    const num = parseInt(extractedItems[0].productQuery);\n    if (!isNaN(num) && num >= 1 && num <= activePlans.length) {\n      selectedPlan = activePlans[num - 1];\n    }\n  }\n  \n  if (!selectedPlan) {\n    responseText = `Which plan would you like to register for? Please reply with the plan name or number:\\n\\n${activePlans.map((p, i) => `${i + 1}. ${p.name}`).join('\\n')}`;\n    newConversationState = 'PLAN_SELECTION';\n  } else {\n    leadData.selectedPlanId = selectedPlan.id;\n    leadData.selectedPlanName = selectedPlan.name;\n    leadData.planPricePaise = selectedPlan.pricePaise;\n    \n    if (!leadData.customerName) {\n      responseText = `Great! You've selected the ${selectedPlan.name} (\\u20b9${(selectedPlan.pricePaise/100).toLocaleString('en-IN')}).\\n\\nTo register your interest, I need your full name. Please provide your name.`;\n      newConversationState = 'COLLECTING_NAME';\n    } else if (!leadData.customerPhone) {\n      responseText = `Thanks, ${leadData.customerName}! Now I need your phone number for our team to contact you.`;\n      newConversationState = 'COLLECTING_PHONE';\n    } else {\n      // All info collected - create lead\n      responseText = `Perfect! Your membership enquiry for ${selectedPlan.name} has been recorded.\\n\\nName: ${leadData.customerName}\\nPhone: ${leadData.customerPhone}\\nPlan: ${selectedPlan.name} (\\u20b9${(selectedPlan.pricePaise/100).toLocaleString('en-IN')})\\n\\nOur team will contact you shortly to complete the registration.\\n\\nThank you for your interest in ${msg.businessName}!`;\n      newConversationState = 'ENQUIRY_COMPLETED';\n      nextAction = 'create_lead';\n    }\n  }\n}\nelse if (conversationState === 'COLLECTING_NAME' && msg.text) {\n  leadData.customerName = msg.text.trim();\n  responseText = `Thanks, ${leadData.customerName}! Now I need your phone number for our team to contact you.`;\n  newConversationState = 'COLLECTING_PHONE';\n}\nelse if (conversationState === 'COLLECTING_PHONE' && msg.text) {\n  leadData.customerPhone = msg.text.trim();\n  const plan = activePlans.find(p => p.id === leadData.selectedPlanId);\n  responseText = `Perfect! Your membership enquiry for ${plan?.name || leadData.selectedPlanName} has been recorded.\\n\\nName: ${leadData.customerName}\\nPhone: ${leadData.customerPhone}\\nPlan: ${plan?.name || leadData.selectedPlanName} (\\u20b9${(leadData.planPricePaise/100).toLocaleString('en-IN')})\\n\\nOur team will contact you shortly to complete the registration.\\n\\nThank you for your interest in ${msg.businessName}!`;\n  newConversationState = 'ENQUIRY_COMPLETED';\n  nextAction = 'create_lead';\n}\nelse {\n  responseText = `Welcome to ${msg.businessName}! We offer gym memberships and fitness plans. How can I help you today? You can ask about our membership plans, pricing, or register your interest.`;\n  newConversationState = 'IDLE';\n}\n\nconst result = { ...msg, module: 'gym', responseText, needsConfirmation, nextAction, conversationState: newConversationState, leadData, availablePlans: activePlans };\nreturn [{ json: result }];"
+        "jsCode": "/*\n  BUSINESSOS — GymOS Enquiry Workflow\n  Handles gym membership enquiries and lead registration.\n*/\n\nconst msg = $json;\nconst mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired.\nconst extractedItems = msg.extractedItems || [];\nconst conversationState = msg.conversationState;\nconst intent = msg.intent;\n\nconst gymPlans = [\n  { id: 'GYM-001', name: 'Daily Pass', durationValue: 1, durationUnit: 'day', pricePaise: 15000, benefits: ['Access to gym floor for one day', 'Use of standard equipment during staffed hours'], active: true },\n  { id: 'GYM-002', name: 'Monthly Plan', durationValue: 1, durationUnit: 'month', pricePaise: 120000, benefits: ['Gym floor access for 30 days', 'Basic fitness orientation', 'Locker use subject to availability'], active: true },\n  { id: 'GYM-003', name: 'Quarterly Plan', durationValue: 3, durationUnit: 'month', pricePaise: 300000, benefits: ['Gym floor access for 90 days', 'One fitness assessment', 'Basic workout guidance'], active: true },\n  { id: 'GYM-004', name: 'Half-Yearly Plan', durationValue: 6, durationUnit: 'month', pricePaise: 540000, benefits: ['Gym floor access for 180 days', 'Two fitness assessments', 'Basic workout guidance'], active: true },\n  { id: 'GYM-005', name: 'Annual Plan', durationValue: 1, durationUnit: 'year', pricePaise: 900000, benefits: ['Gym floor access for 365 days', 'Periodic fitness assessments', 'Basic workout guidance'], active: true }\n];\n\nconst activePlans = gymPlans.filter(p => p.active);\n\nlet responseText = '';\nlet nextAction = 'send_response';\nlet needsConfirmation = false;\nlet newConversationState = conversationState;\nlet leadData = msg.leadData || {};\n\nif (intent === 'membership_enquiry' || intent === 'product_search') {\n  const lines = activePlans.map((plan, i) => {\n    const price = (plan.pricePaise / 100).toLocaleString('en-IN');\n    const duration = `${plan.durationValue} ${plan.durationUnit}${plan.durationValue > 1 ? 's' : ''}`;\n    return `${i + 1}. ${plan.name} — ${duration} — \\u20b9${price}`;\n  }).join('\\n');\n  responseText = `Here are our membership plans at ${msg.businessName}:\\n\\n${lines}\\n\\nWould you like details about any specific plan? Reply with the plan number (1-${activePlans.length}) or ask me about benefits.`;\n  newConversationState = 'PLAN_ENQUIRY';\n}\nelse if (intent === 'membership_registration' || (intent === 'create_order' && extractedItems.length > 0)) {\n  // Customer wants to register for a plan\n  let selectedPlan = null;\n  \n  // Try to find plan from extracted items\n  for (const item of extractedItems) {\n    const planMatch = activePlans.find(p => p.name.toLowerCase().includes(item.productQuery.toLowerCase()) || item.productQuery.toLowerCase().includes(p.name.toLowerCase()));\n    if (planMatch) { selectedPlan = planMatch; break; }\n  }\n  \n  if (!selectedPlan && extractedItems.length > 0) {\n    // Try matching by number\n    const num = parseInt(extractedItems[0].productQuery);\n    if (!isNaN(num) && num >= 1 && num <= activePlans.length) {\n      selectedPlan = activePlans[num - 1];\n    }\n  }\n  \n  if (!selectedPlan) {\n    responseText = `Which plan would you like to register for? Please reply with the plan name or number:\\n\\n${activePlans.map((p, i) => `${i + 1}. ${p.name}`).join('\\n')}`;\n    newConversationState = 'PLAN_SELECTION';\n  } else {\n    leadData.selectedPlanId = selectedPlan.id;\n    leadData.selectedPlanName = selectedPlan.name;\n    leadData.planPricePaise = selectedPlan.pricePaise;\n    \n    if (!leadData.customerName) {\n      responseText = `Great! You've selected the ${selectedPlan.name} (\\u20b9${(selectedPlan.pricePaise/100).toLocaleString('en-IN')}).\\n\\nTo register your interest, I need your full name. Please provide your name.`;\n      newConversationState = 'COLLECTING_NAME';\n    } else if (!leadData.customerPhone) {\n      responseText = `Thanks, ${leadData.customerName}! Now I need your phone number for our team to contact you.`;\n      newConversationState = 'COLLECTING_PHONE';\n    } else {\n      // All info collected - create lead\n      responseText = `Perfect! Your membership enquiry for ${selectedPlan.name} has been recorded.\\n\\nName: ${leadData.customerName}\\nPhone: ${leadData.customerPhone}\\nPlan: ${selectedPlan.name} (\\u20b9${(selectedPlan.pricePaise/100).toLocaleString('en-IN')})\\n\\nOur team will contact you shortly to complete the registration.\\n\\nThank you for your interest in ${msg.businessName}!`;\n      newConversationState = 'ENQUIRY_COMPLETED';\n      nextAction = 'create_lead';\n    }\n  }\n}\nelse if (conversationState === 'COLLECTING_NAME' && msg.text) {\n  leadData.customerName = msg.text.trim();\n  responseText = `Thanks, ${leadData.customerName}! Now I need your phone number for our team to contact you.`;\n  newConversationState = 'COLLECTING_PHONE';\n}\nelse if (conversationState === 'COLLECTING_PHONE' && msg.text) {\n  leadData.customerPhone = msg.text.trim();\n  const plan = activePlans.find(p => p.id === leadData.selectedPlanId);\n  responseText = `Perfect! Your membership enquiry for ${plan?.name || leadData.selectedPlanName} has been recorded.\\n\\nName: ${leadData.customerName}\\nPhone: ${leadData.customerPhone}\\nPlan: ${plan?.name || leadData.selectedPlanName} (\\u20b9${(leadData.planPricePaise/100).toLocaleString('en-IN')})\\n\\nOur team will contact you shortly to complete the registration.\\n\\nThank you for your interest in ${msg.businessName}!`;\n  newConversationState = 'ENQUIRY_COMPLETED';\n  nextAction = 'create_lead';\n}\nelse {\n  responseText = `Welcome to ${msg.businessName}! We offer gym memberships and fitness plans. How can I help you today? You can ask about our membership plans, pricing, or register your interest.`;\n  newConversationState = 'IDLE';\n}\n\nconst result = { ...msg, module: 'gym', responseText, needsConfirmation, nextAction, conversationState: newConversationState, leadData, availablePlans: activePlans };\nreturn [{ json: result }];"
       },
       "id": "process-gym-enquiry",
       "name": "Process Gym Enquiry",
@@ -17,13 +28,24 @@
     {
       "parameters": {
         "conditions": {
-          "string": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.nextAction }}",
-              "operation": "equal",
-              "value2": "create_lead"
+              "id": "c1",
+              "leftValue": "={{ $json.nextAction }}",
+              "rightValue": "create_lead",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-create-lead",
@@ -37,7 +59,7 @@
     },
     {
       "parameters": {
-        "functionCode": "const msg = $json; const mockMode = process.env.MOCK_MODE === 'true'; if (mockMode) { const leadId = `LEAD-${msg.businessId.slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`; const conversationStore = global.conversationStore || new Map(); const key = `${msg.businessId}:${msg.customerPhone}`; const state = conversationStore.get(key) || {}; state.conversationState = 'ENQUIRY_COMPLETED'; state.leadId = leadId; state.leadData = msg.leadData; state.updatedAt = new Date().toISOString(); conversationStore.set(key, state); return [{ json: { ...msg, leadId, leadStatus: 'pending' } }]; } return [{ json: { ...msg, leadId: 'LEAD-PRODUCTION', leadStatus: 'pending' } }];"
+        "jsCode": "const msg = $json; const mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired. if (mockMode) { const leadId = `LEAD-${msg.businessId.slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`; const conversationStore = global.conversationStore || new Map(); const key = `${msg.businessId}:${msg.customerPhone}`; const state = conversationStore.get(key) || {}; state.conversationState = 'ENQUIRY_COMPLETED'; state.leadId = leadId; state.leadData = msg.leadData; state.updatedAt = new Date().toISOString(); conversationStore.set(key, state); return [{ json: { ...msg, leadId, leadStatus: 'pending' } }]; } return [{ json: { ...msg, leadId: 'LEAD-PRODUCTION', leadStatus: 'pending' } }];"
       },
       "id": "create-lead",
       "name": "Create Lead (Mock/Production)",
@@ -50,8 +72,13 @@
     },
     {
       "parameters": {
-        "workflowId": "business-whatsapp-response-sender",
-        "options": {}
+        "workflowId": {
+          "__rl": true,
+          "value": "whatsapp-response-sender",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
       },
       "id": "execute-response-sender",
       "name": "Execute WhatsApp Response Sender",
@@ -64,6 +91,17 @@
     }
   ],
   "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Process Gym Enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Process Gym Enquiry": {
       "main": [
         [

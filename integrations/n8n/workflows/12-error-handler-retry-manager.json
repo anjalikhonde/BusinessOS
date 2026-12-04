@@ -2,8 +2,19 @@
   "name": "BUSINESSOS — Error Handler and Retry Manager",
   "nodes": [
     {
+      "parameters": {},
+      "id": "execute-workflow-trigger",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ]
+    },
+    {
       "parameters": {
-        "functionCode": "/*\n  BUSINESSOS — Error Handler and Retry Manager\n  \n  Centralized error handling for all workflows.\n  Classifies errors, manages retries, and routes to dead letter queue.\n*/\n\nconst msg = $json;\nconst error = msg.error || msg.lastError || 'Unknown error';\nconst workflowName = msg.workflowName || 'unknown';\nconst retryCount = msg.retryCount || 0;\nconst maxRetries = 3;\n\n// Classify error type\nlet errorType = 'unknown';\nlet shouldRetry = false;\nlet retryDelay = 1000;\n\nconst errorStr = error.toString().toLowerCase();\n\nif (errorStr.includes('timeout') || errorStr.includes('econnreset') || errorStr.includes('etimedout') || errorStr.includes('network')) {\n  errorType = 'transient_network';\n  shouldRetry = true;\n  retryDelay = 2000 * Math.pow(2, retryCount);\n} else if (errorStr.includes('429') || errorStr.includes('rate limit') || errorStr.includes('too many requests')) {\n  errorType = 'rate_limit';\n  shouldRetry = true;\n  retryDelay = 5000 * Math.pow(2, retryCount);\n} else if (errorStr.includes('401') || errorStr.includes('403') || errorStr.includes('unauthorized') || errorStr.includes('forbidden')) {\n  errorType = 'auth_error';\n  shouldRetry = false;\n} else if (errorStr.includes('gemini') || errorStr.includes('ai') || errorStr.includes('model')) {\n  errorType = 'gemini_error';\n  shouldRetry = retryCount < 1;\n  retryDelay = 3000;\n} else if (errorStr.includes('validation') || errorStr.includes('schema') || errorStr.includes('parse')) {\n  errorType = 'validation_error';\n  shouldRetry = false;\n} else if (errorStr.includes('not found') || errorStr.includes('404')) {\n  errorType = 'not_found';\n  shouldRetry = false;\n} else {\n  errorType = 'unknown';\n  shouldRetry = retryCount < maxRetries;\n  retryDelay = 1000 * Math.pow(2, retryCount);\n}\n\nconst result = {\n  ...msg,\n  errorType,\n  shouldRetry: shouldRetry && retryCount < maxRetries,\n  retryCount: retryCount + 1,\n  retryDelay,\n  maxRetries,\n  errorHandledAt: new Date().toISOString()\n};\n\nif (result.shouldRetry) {\n  console.log(`[RETRY] ${workflowName} - ${errorType} - Attempt ${retryCount + 1}/${maxRetries} after ${retryDelay}ms`);\n} else if (retryCount >= maxRetries) {\n  console.error(`[MAX RETRIES EXCEEDED] ${workflowName} - ${errorType} - Moving to dead letter`);\n  result.deadLetter = true;\n  result.deadLetterReason = `Max retries (${maxRetries}) exceeded for ${errorType}`;\n} else {\n  console.error(`[NON-RETRYABLE ERROR] ${workflowName} - ${errorType}: ${error}`);\n}\n\nreturn [{ json: result }];"
+        "jsCode": "/*\n  BUSINESSOS — Error Handler and Retry Manager\n  \n  Centralized error handling for all workflows.\n  Classifies errors, manages retries, and routes to dead letter queue.\n*/\n\nconst msg = $json;\nconst error = msg.error || msg.lastError || 'Unknown error';\nconst workflowName = msg.workflowName || 'unknown';\nconst retryCount = msg.retryCount || 0;\nconst maxRetries = 3;\n\n// Classify error type\nlet errorType = 'unknown';\nlet shouldRetry = false;\nlet retryDelay = 1000;\n\nconst errorStr = error.toString().toLowerCase();\n\nif (errorStr.includes('timeout') || errorStr.includes('econnreset') || errorStr.includes('etimedout') || errorStr.includes('network')) {\n  errorType = 'transient_network';\n  shouldRetry = true;\n  retryDelay = 2000 * Math.pow(2, retryCount);\n} else if (errorStr.includes('429') || errorStr.includes('rate limit') || errorStr.includes('too many requests')) {\n  errorType = 'rate_limit';\n  shouldRetry = true;\n  retryDelay = 5000 * Math.pow(2, retryCount);\n} else if (errorStr.includes('401') || errorStr.includes('403') || errorStr.includes('unauthorized') || errorStr.includes('forbidden')) {\n  errorType = 'auth_error';\n  shouldRetry = false;\n} else if (errorStr.includes('gemini') || errorStr.includes('ai') || errorStr.includes('model')) {\n  errorType = 'gemini_error';\n  shouldRetry = retryCount < 1;\n  retryDelay = 3000;\n} else if (errorStr.includes('validation') || errorStr.includes('schema') || errorStr.includes('parse')) {\n  errorType = 'validation_error';\n  shouldRetry = false;\n} else if (errorStr.includes('not found') || errorStr.includes('404')) {\n  errorType = 'not_found';\n  shouldRetry = false;\n} else {\n  errorType = 'unknown';\n  shouldRetry = retryCount < maxRetries;\n  retryDelay = 1000 * Math.pow(2, retryCount);\n}\n\nconst result = {\n  ...msg,\n  errorType,\n  shouldRetry: shouldRetry && retryCount < maxRetries,\n  retryCount: retryCount + 1,\n  retryDelay,\n  maxRetries,\n  errorHandledAt: new Date().toISOString()\n};\n\nif (result.shouldRetry) {\n  console.log(`[RETRY] ${workflowName} - ${errorType} - Attempt ${retryCount + 1}/${maxRetries} after ${retryDelay}ms`);\n} else if (retryCount >= maxRetries) {\n  console.error(`[MAX RETRIES EXCEEDED] ${workflowName} - ${errorType} - Moving to dead letter`);\n  result.deadLetter = true;\n  result.deadLetterReason = `Max retries (${maxRetries}) exceeded for ${errorType}`;\n} else {\n  console.error(`[NON-RETRYABLE ERROR] ${workflowName} - ${errorType}: ${error}`);\n}\n\nreturn [{ json: result }];"
       },
       "id": "classify-error",
       "name": "Classify Error & Determine Retry",
@@ -17,12 +28,25 @@
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.shouldRetry }}",
-              "operation": "true"
+              "id": "c1",
+              "leftValue": "={{ $json.shouldRetry }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-retry",
@@ -36,7 +60,7 @@
     },
     {
       "parameters": {
-        "functionCode": "/*\n  Wait for retry delay then re-execute the failed workflow\n*/\nconst msg = $json;\nconst delay = msg.retryDelay || 1000;\nconsole.log(`Waiting ${delay}ms before retry...`);\n// In production, use n8n's Wait node or a proper queue\n// For now, we'll just return the message for re-execution\nreturn [{ json: { ...msg, readyForRetry: true } }];"
+        "jsCode": "/*\n  Wait for retry delay then re-execute the failed workflow\n*/\nconst msg = $json;\nconst delay = msg.retryDelay || 1000;\nconsole.log(`Waiting ${delay}ms before retry...`);\n// In production, use n8n's Wait node or a proper queue\n// For now, we'll just return the message for re-execution\nreturn [{ json: { ...msg, readyForRetry: true } }];"
       },
       "id": "prepare-retry",
       "name": "Prepare Retry",
@@ -49,7 +73,7 @@
     },
     {
       "parameters": {
-        "functionCode": "/*\n  Handle dead letter - log for manual review\n*/\nconst msg = $json;\nconsole.error(`[DEAD LETTER] Workflow: ${msg.workflowName}, Customer: ${msg.from}, Business: ${msg.businessId}, Error: ${msg.error}, Type: ${msg.errorType}, Retries: ${msg.retryCount}`);\n\n// In production: save to Firestore dead_letter collection\n// Send alert to admin\n// Notify customer of technical issue\n\nconst customerMessage = `We're experiencing a technical issue. Our team has been notified and will assist you shortly. Please try again in a few minutes.`;\n\nreturn [{ json: { ...msg, deadLetterLogged: true, customerNotification: customerMessage } }];"
+        "jsCode": "/*\n  Handle dead letter - log for manual review\n*/\nconst msg = $json;\nconsole.error(`[DEAD LETTER] Workflow: ${msg.workflowName}, Customer: ${msg.from}, Business: ${msg.businessId}, Error: ${msg.error}, Type: ${msg.errorType}, Retries: ${msg.retryCount}`);\n\n// In production: save to Firestore dead_letter collection\n// Send alert to admin\n// Notify customer of technical issue\n\nconst customerMessage = `We're experiencing a technical issue. Our team has been notified and will assist you shortly. Please try again in a few minutes.`;\n\nreturn [{ json: { ...msg, deadLetterLogged: true, customerNotification: customerMessage } }];"
       },
       "id": "handle-dead-letter",
       "name": "Handle Dead Letter",
@@ -62,8 +86,13 @@
     },
     {
       "parameters": {
-        "workflowId": "business-whatsapp-response-sender",
-        "options": {}
+        "workflowId": {
+          "__rl": true,
+          "value": "whatsapp-response-sender",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
       },
       "id": "notify-customer",
       "name": "Notify Customer of Issue",
@@ -76,6 +105,17 @@
     }
   ],
   "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Classify Error & Determine Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Classify Error & Determine Retry": {
       "main": [
         [

@@ -2,8 +2,19 @@
   "name": "BUSINESSOS — Order Confirmation Handler",
   "nodes": [
     {
+      "parameters": {},
+      "id": "execute-workflow-trigger",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ]
+    },
+    {
       "parameters": {
-        "functionCode": "/*\n  BUSINESSOS — Order Confirmation Handler\n  \n  Handles customer confirmation responses (Yes/No) for pending orders.\n  Updates conversation state and triggers order commitment or cancellation.\n*/\n\nconst msg = $json;\nconst text = (msg.text || '').toLowerCase().trim();\nconst conversationState = msg.conversationState;\n\n// Only process if we're awaiting confirmation\nif (conversationState !== 'AWAITING_CONFIRMATION') {\n  return [{ json: { ...msg, action: 'continue', reason: 'Not awaiting confirmation' } }];\n}\n\nconst affirmative = ['yes', 'y', 'yeah', 'yep', 'sure', 'ok', 'okay', 'confirm', 'haan', 'han', 'bilkul', 'theek hai'];\nconst negative = ['no', 'n', 'nope', 'nah', 'cancel', 'dont', 'don\\'t', 'nahi', 'nhi', 'mat karo', 'cancel karo'];\n\nlet customerConfirmation = null;\nlet responseText = '';\nlet nextAction = '';\nlet newConversationState = conversationState;\n\nif (affirmative.some(w => text.includes(w))) {\n  customerConfirmation = true;\n  responseText = 'Great! Confirming your order...';\n  nextAction = 'commit_order';\n  newConversationState = 'ORDER_COMMITTING';\n} else if (negative.some(w => text.includes(w))) {\n  customerConfirmation = false;\n  responseText = 'No problem! Your order has been cancelled. Let me know if you\\'d like to start a new order.';\n  nextAction = 'cancel_order';\n  newConversationState = 'IDLE';\n  \n  // Clear draft quote\n  const conversationStore = global.conversationStore || new Map();\n  const key = `${msg.businessId}:${msg.customerPhone}`;\n  const state = conversationStore.get(key) || {};\n  state.conversationState = 'IDLE';\n  state.draftQuoteId = null;\n  state.collectedItems = [];\n  state.updatedAt = new Date().toISOString();\n  conversationStore.set(key, state);\n} else {\n  responseText = 'Please reply with \"Yes\" to confirm or \"No\" to cancel your order.';\n  nextAction = 'await_confirmation';\n  newConversationState = 'AWAITING_CONFIRMATION';\n}\n\nconst result = { ...msg, customerConfirmation, responseText, nextAction, conversationState: newConversationState, needsConfirmation: customerConfirmation === null };\nreturn [{ json: result }];"
+        "jsCode": "/*\n  BUSINESSOS — Order Confirmation Handler\n  \n  Handles customer confirmation responses (Yes/No) for pending orders.\n  Updates conversation state and triggers order commitment or cancellation.\n*/\n\nconst msg = $json;\nconst text = (msg.text || '').toLowerCase().trim();\nconst conversationState = msg.conversationState;\n\n// Only process if we're awaiting confirmation\nif (conversationState !== 'AWAITING_CONFIRMATION') {\n  return [{ json: { ...msg, action: 'continue', reason: 'Not awaiting confirmation' } }];\n}\n\nconst affirmative = ['yes', 'y', 'yeah', 'yep', 'sure', 'ok', 'okay', 'confirm', 'haan', 'han', 'bilkul', 'theek hai'];\nconst negative = ['no', 'n', 'nope', 'nah', 'cancel', 'dont', 'don\\'t', 'nahi', 'nhi', 'mat karo', 'cancel karo'];\n\nlet customerConfirmation = null;\nlet responseText = '';\nlet nextAction = '';\nlet newConversationState = conversationState;\n\nif (affirmative.some(w => text.includes(w))) {\n  customerConfirmation = true;\n  responseText = 'Great! Confirming your order...';\n  nextAction = 'commit_order';\n  newConversationState = 'ORDER_COMMITTING';\n} else if (negative.some(w => text.includes(w))) {\n  customerConfirmation = false;\n  responseText = 'No problem! Your order has been cancelled. Let me know if you\\'d like to start a new order.';\n  nextAction = 'cancel_order';\n  newConversationState = 'IDLE';\n  \n  // Clear draft quote\n  const conversationStore = global.conversationStore || new Map();\n  const key = `${msg.businessId}:${msg.customerPhone}`;\n  const state = conversationStore.get(key) || {};\n  state.conversationState = 'IDLE';\n  state.draftQuoteId = null;\n  state.collectedItems = [];\n  state.updatedAt = new Date().toISOString();\n  conversationStore.set(key, state);\n} else {\n  responseText = 'Please reply with \"Yes\" to confirm or \"No\" to cancel your order.';\n  nextAction = 'await_confirmation';\n  newConversationState = 'AWAITING_CONFIRMATION';\n}\n\nconst result = { ...msg, customerConfirmation, responseText, nextAction, conversationState: newConversationState, needsConfirmation: customerConfirmation === null };\nreturn [{ json: result }];"
       },
       "id": "handle-confirmation",
       "name": "Handle Confirmation Response",
@@ -17,12 +28,25 @@
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.customerConfirmation === true }}",
-              "operation": "true"
+              "id": "c1",
+              "leftValue": "={{ $json.customerConfirmation === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-confirmed",
@@ -37,12 +61,25 @@
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.customerConfirmation === false }}",
-              "operation": "true"
+              "id": "c1",
+              "leftValue": "={{ $json.customerConfirmation === false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "check-cancelled",
@@ -56,8 +93,13 @@
     },
     {
       "parameters": {
-        "workflowId": "={{ $json.module }}-order-workflow",
-        "options": {}
+        "workflowId": {
+          "__rl": true,
+          "value": "={{ $json.module }}-order-workflow",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
       },
       "id": "execute-module-workflow",
       "name": "Execute Module Workflow (Commit)",
@@ -70,8 +112,13 @@
     },
     {
       "parameters": {
-        "workflowId": "business-whatsapp-response-sender",
-        "options": {}
+        "workflowId": {
+          "__rl": true,
+          "value": "whatsapp-response-sender",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
       },
       "id": "execute-response-sender",
       "name": "Execute WhatsApp Response Sender",
@@ -84,6 +131,17 @@
     }
   ],
   "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Handle Confirmation Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Handle Confirmation Response": {
       "main": [
         [

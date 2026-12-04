@@ -2,8 +2,19 @@
   "name": "BUSINESSOS — Customer and Business Resolver",
   "nodes": [
     {
+      "parameters": {},
+      "id": "execute-workflow-trigger",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ]
+    },
+    {
       "parameters": {
-        "functionCode": "/*\n  BUSINESSOS — Customer and Business Resolver\n  \n  Resolves the destination business from the WhatsApp phone number ID\n  and finds/creates the customer record.\n  \n  In production, this calls the BusinessOS backend API.\n  In mock mode, uses a static mapping from environment config.\n*/\n\nconst msg = $json;\nconst mockMode = process.env.MOCK_MODE === 'true';\n\n// Mock business phone number to business mapping\n// In production, this comes from BusinessOS API: GET /api/businesses/by-phone/{phoneNumberId}\nconst businessMapping = {\n  '1234567890': { businessId: 'demo-business-kirana-001', businessType: 'kirana', businessName: 'Demo Kirana Store' },\n  '0987654321': { businessId: 'demo-business-stationery-001', businessType: 'stationery', businessName: 'Demo Stationery Shop' },\n  '1122334455': { businessId: 'demo-business-clothing-001', businessType: 'clothing', businessName: 'Demo Fashion Boutique' },\n  '5566778899': { businessId: 'demo-business-gym-001', businessType: 'gym', businessName: 'Demo Fitness Center' }\n};\n\nconst phoneNumberId = msg.businessPhoneNumberId;\nconst businessInfo = businessMapping[phoneNumberId] || { businessId: 'demo-business-kirana-001', businessType: 'kirana', businessName: 'Demo Kirana Store (default)' };\n\n// Customer resolution\n// In production: call BusinessOS API to find/create customer by phone\n// POST /api/businesses/{businessId}/customers/find-or-create\nconst customerPhone = msg.from;\nconst customerId = `cust-${customerPhone.replace('+', '').replace(/\\D/g, '').slice(-8)}`;\n\nconst resolved = {\n  ...msg,\n  businessId: businessInfo.businessId,\n  businessType: businessInfo.businessType,\n  businessName: businessInfo.businessName,\n  customerId: customerId,\n  customerPhone: customerPhone,\n  customerName: msg.customerName || `Customer ${customerPhone.slice(-4)}`,\n  resolvedAt: new Date().toISOString()\n};\n\nconsole.log(`Resolved business: ${businessInfo.businessName} (${businessInfo.businessType})`);\nconsole.log(`Resolved customer: ${customerId}`);\n\nreturn [{ json: resolved }];"
+        "jsCode": "/*\n  BUSINESSOS — Customer and Business Resolver\n  \n  Resolves the destination business from the WhatsApp phone number ID\n  and finds/creates the customer record.\n  \n  In production, this calls the BusinessOS backend API.\n  In mock mode, uses a static mapping from environment config.\n*/\n\nconst msg = $json;\nconst mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired.\n\n// Mock business phone number to business mapping\n// In production, this comes from BusinessOS API: GET /api/businesses/by-phone/{phoneNumberId}\nconst businessMapping = {\n  '1234567890': { businessId: 'demo-business-kirana-001', businessType: 'kirana', businessName: 'Demo Kirana Store' },\n  '0987654321': { businessId: 'demo-business-stationery-001', businessType: 'stationery', businessName: 'Demo Stationery Shop' },\n  '1122334455': { businessId: 'demo-business-clothing-001', businessType: 'clothing', businessName: 'Demo Fashion Boutique' },\n  '5566778899': { businessId: 'demo-business-gym-001', businessType: 'gym', businessName: 'Demo Fitness Center' }\n};\n\nconst phoneNumberId = msg.businessPhoneNumberId;\nconst businessInfo = businessMapping[phoneNumberId] || { businessId: 'demo-business-kirana-001', businessType: 'kirana', businessName: 'Demo Kirana Store (default)' };\n\n// Customer resolution\n// In production: call BusinessOS API to find/create customer by phone\n// POST /api/businesses/{businessId}/customers/find-or-create\nconst customerPhone = msg.from;\nconst customerId = `cust-${customerPhone.replace('+', '').replace(/\\D/g, '').slice(-8)}`;\n\nconst resolved = {\n  ...msg,\n  businessId: businessInfo.businessId,\n  businessType: businessInfo.businessType,\n  businessName: businessInfo.businessName,\n  customerId: customerId,\n  customerPhone: customerPhone,\n  customerName: msg.customerName || `Customer ${customerPhone.slice(-4)}`,\n  resolvedAt: new Date().toISOString()\n};\n\nconsole.log(`Resolved business: ${businessInfo.businessName} (${businessInfo.businessType})`);\nconsole.log(`Resolved customer: ${customerId}`);\n\nreturn [{ json: resolved }];"
       },
       "id": "resolve-business-customer",
       "name": "Resolve Business & Customer",
@@ -16,7 +27,7 @@
     },
     {
       "parameters": {
-        "functionCode": "/*\n  Fetch conversation state for this customer-business pair\n  \n  In production, this calls BusinessOS API:\n  GET /api/businesses/{businessId}/conversations/{customerPhone}\n  \n  Returns state object or null if new conversation\n*/\n\nconst msg = $json;\nconst mockMode = process.env.MOCK_MODE === 'true';\n\n// Mock conversation state store (in production: Firestore/Redis)\nconst conversationStore = global.conversationStore || new Map();\nglobal.conversationStore = conversationStore;\n\nconst conversationKey = `${msg.businessId}:${msg.customerPhone}`;\nlet conversationState = conversationStore.get(conversationKey);\n\nif (!conversationState) {\n  conversationState = {\n    businessId: msg.businessId,\n    customerPhone: msg.customerPhone,\n    conversationState: 'IDLE',\n    intent: null,\n    draftQuoteId: null,\n    collectedItems: [],\n    missingInformation: [],\n    lastProcessedMessageId: null,\n    updatedAt: new Date().toISOString()\n  };\n  conversationStore.set(conversationKey, conversationState);\n}\n\nconst enriched = {\n  ...msg,\n  conversationState: conversationState.conversationState,\n  currentIntent: conversationState.intent,\n  draftQuoteId: conversationState.draftQuoteId,\n  collectedItems: conversationState.collectedItems || [],\n  missingInformation: conversationState.missingInformation || [],\n  conversationKey: conversationKey\n};\n\nreturn [{ json: enriched }];"
+        "jsCode": "/*\n  Fetch conversation state for this customer-business pair\n  \n  In production, this calls BusinessOS API:\n  GET /api/businesses/{businessId}/conversations/{customerPhone}\n  \n  Returns state object or null if new conversation\n*/\n\nconst msg = $json;\nconst mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired.\n\n// Mock conversation state store (in production: Firestore/Redis)\nconst conversationStore = global.conversationStore || new Map();\nglobal.conversationStore = conversationStore;\n\nconst conversationKey = `${msg.businessId}:${msg.customerPhone}`;\nlet conversationState = conversationStore.get(conversationKey);\n\nif (!conversationState) {\n  conversationState = {\n    businessId: msg.businessId,\n    customerPhone: msg.customerPhone,\n    conversationState: 'IDLE',\n    intent: null,\n    draftQuoteId: null,\n    collectedItems: [],\n    missingInformation: [],\n    lastProcessedMessageId: null,\n    updatedAt: new Date().toISOString()\n  };\n  conversationStore.set(conversationKey, conversationState);\n}\n\nconst enriched = {\n  ...msg,\n  conversationState: conversationState.conversationState,\n  currentIntent: conversationState.intent,\n  draftQuoteId: conversationState.draftQuoteId,\n  collectedItems: conversationState.collectedItems || [],\n  missingInformation: conversationState.missingInformation || [],\n  conversationKey: conversationKey\n};\n\nreturn [{ json: enriched }];"
       },
       "id": "fetch-conversation-state",
       "name": "Fetch Conversation State",
@@ -29,8 +40,13 @@
     },
     {
       "parameters": {
-        "workflowId": "business-gemini-intent-classifier",
-        "options": {}
+        "workflowId": {
+          "__rl": true,
+          "value": "gemini-intent-classifier",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
       },
       "id": "execute-intent-classifier",
       "name": "Execute Gemini Intent Classifier",
@@ -43,6 +59,17 @@
     }
   ],
   "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Resolve Business & Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Resolve Business & Customer": {
       "main": [
         [
