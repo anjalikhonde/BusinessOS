@@ -239,7 +239,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const msg = $json; const mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired. if (mockMode) { const orderId = `ORD-${msg.businessId.slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`; const conversationStore = global.conversationStore || new Map(); const key = `${msg.businessId}:${msg.customerPhone}`; const state = conversationStore.get(key) || {}; state.conversationState = 'ORDER_CONFIRMED'; state.draftQuoteId = null; state.collectedItems = []; state.lastOrderId = orderId; state.updatedAt = new Date().toISOString(); conversationStore.set(key, state); const responseText = `Your order has been confirmed!\\n\\nOrder ID: ${orderId}\\nTotal: \\u20b9${(msg.totalPaise/100).toFixed(2)}\\nStatus: Confirmed\\n\\nThank you for shopping with ${msg.businessName}!`; return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, orderId, orderStatus: 'confirmed', conversationState: 'ORDER_CONFIRMED' } }]; } return [{ json: { ...msg, action: 'send_response', responseText: 'Order committed (production mode)', needsConfirmation: false } }];"
+        "jsCode": "const msg = $json;\nconst mockMode = true; // No Firestore/backend order endpoint exists yet.\nif (mockMode) {\n  const orderId = `ORD-${String(msg.businessId).slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;\n  const responseText = `Your order has been confirmed!\\n\\nOrder ID: ${orderId}\\nTotal: \\u20b9${(msg.totalPaise / 100).toFixed(2)}\\nStatus: Simulated demo order (not saved to a database yet)\\n\\nThank you for shopping with ${msg.businessName}!`;\n  return [{ json: { ...msg, action: 'send_response', responseText, needsConfirmation: false, orderId, orderStatus: 'simulated', conversationState: 'ORDER_CONFIRMED' } }];\n}\nreturn [{ json: { ...msg, action: 'send_response', responseText: 'Order committed (production mode)', needsConfirmation: false } }];\n"
       },
       "id": "commit-order",
       "name": "Commit Order (Mock/Production)",
@@ -274,7 +274,7 @@
         "source": "database"
       },
       "id": "execute-response-sender",
-      "name": "Execute WhatsApp Response Sender",
+      "name": "Execute Telegram Response Sender",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.1,
       "position": [
@@ -400,7 +400,7 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -411,7 +411,7 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -422,7 +422,7 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -433,7 +433,7 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -444,7 +444,7 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -455,7 +455,7 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -474,7 +474,7 @@
       "order",
       "books"
     ],
-    "version": 1
+    "version": 2
   },
   "id": "stationery-order-workflow"
 }

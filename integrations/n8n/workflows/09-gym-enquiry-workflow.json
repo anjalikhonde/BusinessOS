@@ -59,7 +59,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const msg = $json; const mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired. if (mockMode) { const leadId = `LEAD-${msg.businessId.slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`; const conversationStore = global.conversationStore || new Map(); const key = `${msg.businessId}:${msg.customerPhone}`; const state = conversationStore.get(key) || {}; state.conversationState = 'ENQUIRY_COMPLETED'; state.leadId = leadId; state.leadData = msg.leadData; state.updatedAt = new Date().toISOString(); conversationStore.set(key, state); return [{ json: { ...msg, leadId, leadStatus: 'pending' } }]; } return [{ json: { ...msg, leadId: 'LEAD-PRODUCTION', leadStatus: 'pending' } }];"
+        "jsCode": "const msg = $json;\nconst mockMode = true; // No backend lead endpoint exists yet.\nif (mockMode) {\n  const leadId = `LEAD-${String(msg.businessId).slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;\n  const responseText = `${msg.responseText}\\n\\nLead ID: ${leadId}\\nStatus: Simulated demo enquiry (not saved to a database yet)`;\n  return [{ json: { ...msg, responseText, leadId, leadStatus: 'simulated', conversationState: 'ENQUIRY_COMPLETED' } }];\n}\nreturn [{ json: { ...msg, leadId: 'LEAD-PRODUCTION', leadStatus: 'pending' } }];\n"
       },
       "id": "create-lead",
       "name": "Create Lead (Mock/Production)",
@@ -81,7 +81,7 @@
         "source": "database"
       },
       "id": "execute-response-sender",
-      "name": "Execute WhatsApp Response Sender",
+      "name": "Execute Telegram Response Sender",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.1,
       "position": [
@@ -124,7 +124,7 @@
         ],
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -135,7 +135,7 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -155,7 +155,7 @@
       "membership",
       "enquiry"
     ],
-    "version": 1
+    "version": 2
   },
   "id": "gym-enquiry-workflow"
 }

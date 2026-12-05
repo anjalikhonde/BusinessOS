@@ -1,5 +1,12 @@
 # BusinessOS — WhatsApp Integration Runbook
 
+> **Superseded (channel layer only).** The n8n workflows now use Telegram. See
+> [`integrations/n8n/docs/telegram-setup.md`](../integrations/n8n/docs/telegram-setup.md)
+> for the current channel, credentials and test checklist. The responsibility
+> split and backend contract below still apply, with Telegram replacing Meta as
+> the transport. This file is kept as the WhatsApp reference in case a second
+> channel is added.
+
 ## 1. Components
 
 - Meta WhatsApp Business Cloud API: customer messaging and provider webhooks.

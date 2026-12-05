@@ -1,8 +1,12 @@
 # BusinessOS — n8n Testing Guide
 
+> **Channel note:** this guide predates the Telegram migration. The current
+> end-to-end checklist lives in [telegram-setup.md](./telegram-setup.md#test-checklist).
+> Automated checks are `npm run validate` and `npm test` (see below).
+
 ## Overview
 
-This guide describes the staged testing approach for the BusinessOS WhatsApp Automation system, from mock-only tests to full Meta integration.
+This guide describes the staged testing approach for the BusinessOS Telegram Automation system, from mock-only tests to real bot integration.
 
 ## Test Environment Setup
 

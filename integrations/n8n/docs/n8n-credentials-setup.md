@@ -2,7 +2,7 @@
 
 ## Overview
 
-This guide documents all credentials required for the BusinessOS WhatsApp Automation system, where to configure them in n8n, and how to test each integration.
+This guide documents all credentials required for the BusinessOS Telegram Automation system, where to configure them in n8n, and how to test each integration.
 
 ## Credential Types
 
@@ -34,58 +34,54 @@ curl -X POST "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5
 
 ---
 
-### 2. Meta WhatsApp Cloud API
+### 2. Telegram Bot API
 
-**Purpose**: Send/receive WhatsApp messages, webhook verification
+**Purpose**: Receive customer messages (Telegram Trigger), send replies (Telegram node)
 
-**Prerequisites** (BLOCKED - Yash is setting up):
-- Meta Developer Account
-- WhatsApp Business Account (WABA)
-- Verified phone number
-- App approved for WhatsApp Business API
+**One bot serves all four businesses.** The business is selected by the deep link the customer starts with (`/start kirana`, `/start stationery`, `/start clothing`, `/start gym`), never by which bot they messaged.
 
-**Required Credentials**:
+**Prerequisites**:
+- A Telegram account
+- A bot created with [@BotFather](https://t.me/BotFather) (`/newbot`)
+
+**Required Credential**:
 
 | Credential | Description | Where to Find |
 |---|---|---|
-| `WHATSAPP_ACCESS_TOKEN` | Bearer token for API calls (24hr or permanent) | Meta Developer Console → WhatsApp → API Setup |
-| `WHATSAPP_PHONE_NUMBER_ID` | Numeric ID of the WhatsApp phone number | Meta Developer Console → WhatsApp → Configuration |
-| `WHATSAPP_BUSINESS_ACCOUNT_ID` | WABA ID | Meta Developer Console → WhatsApp → Configuration |
-| `META_APP_SECRET` | App secret for webhook signature verification | Meta Developer Console → Settings → Basic |
-| `WHATSAPP_VERIFY_TOKEN` | Custom string for webhook verification challenge | **You define this** (e.g., `businessos-webhook-verify-2026`) |
+| Bot token | `123456:ABC-DEF...` secret token for the bot | BotFather → `/mybots` → bot → API Token |
 
 **n8n Configuration**:
+1. In n8n, go to **Credentials** → **New Credential**
+2. Select **Telegram API**
+3. Paste the token from BotFather as **Access Token**
+4. Save with name: `BusinessOS Telegram Bot`
+5. Open the two Telegram nodes and select this credential:
+   - `01-telegram-inbound-processing.json` → **Telegram Trigger**
+   - `11-telegram-response-sender.json` → **Send Telegram Message**
+6. If you re-import a workflow, re-select the credential — credential IDs are intentionally not stored in the JSON.
 
-Since n8n doesn't have a built-in "WhatsApp Cloud API" credential type, store these as **individual credentials** or use the **Header Auth** credential type:
+The token is used **only** by n8n's credential store. It is never placed in the workflow JSON, `.env`, or git.
 
-1. **WhatsApp Access Token** (Header Auth):
-   - Name: `WhatsApp Access Token`
-   - Type: Header Auth
-   - Header Name: `Authorization`
-   - Header Value: `Bearer YOUR_ACCESS_TOKEN`
+**Webhook registration**: n8n registers the webhook automatically when workflow 01 is activated and `WEBHOOK_URL` / `N8N_BASE_URL` is reachable from Telegram. n8n 2.x must be reachable over public HTTPS (ngrok/Cloudflare Tunnel locally, Cloud Run/VM in production). Public Telegram traffic cannot reach `localhost`.
 
-2. **WhatsApp Config** (Static credentials - store in n8n's workflow variables or a config workflow):
-   - Phone Number ID: `WHATSAPP_PHONE_NUMBER_ID`
-   - Business Account ID: `WHATSAPP_BUSINESS_ACCOUNT_ID`
-   - Verify Token: `WHATSAPP_VERIFY_TOKEN`
-   - App Secret: `META_APP_SECRET`
+**Deep links** (replace `YOUR_BOT_USERNAME`):
+```
+https://t.me/YOUR_BOT_USERNAME?start=kirana
+https://t.me/YOUR_BOT_USERNAME?start=stationery
+https://t.me/YOUR_BOT_USERNAME?start=clothing
+https://t.me/YOUR_BOT_USERNAME?start=gym
+```
 
-**Alternative**: Create a custom n8n credential type or use environment variables loaded at startup.
+**Unknown or missing business selection**: the bot asks the user to choose a business and does **not** default to kirana.
 
-**Workflow References**:
-- `01-whatsapp-webhook-receiver.json`: Uses `WHATSAPP_VERIFY_TOKEN` for GET verification
-- `11-whatsapp-response-sender.json`: Uses `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` for outbound
-
-**Test** (once credentials available):
+**Test** (once the bot exists and workflow 01 is active):
 ```bash
-# Verify webhook
-curl -X GET "https://your-ngrok-url/webhook/whatsapp?hub.mode=subscribe&hub.verify_token=YOUR_VERIFY_TOKEN&hub.challenge=test123"
+# Replace TOKEN with the bot token — never commit this command with the real token
+curl "https://api.telegram.org/botTOKEN/getMe"
 
-# Send test message
-curl -X POST "https://graph.facebook.com/v20.0/YOUR_PHONE_NUMBER_ID/messages" \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"messaging_product":"whatsapp","to":"91XXXXXXXXXX","type":"text","text":{"body":"Test from BusinessOS"}}'
+# Deep-link a test message is done from a real Telegram client, not curl.
+# To confirm the webhook is registered:
+curl "https://api.telegram.org/botTOKEN/getWebhookInfo"
 ```
 
 ---
@@ -121,8 +117,8 @@ curl -X POST "https://graph.facebook.com/v20.0/YOUR_PHONE_NUMBER_ID/messages" \
 | POST | `/api/businesses/{businessId}/orders` | Commit confirmed order | 06, 07, 08 |
 | GET | `/api/businesses/{businessId}/orders/{orderId}` | Get order status | 06, 07, 08 |
 | POST | `/api/businesses/{businessId}/leads` | Create gym lead | 09 |
-| GET | `/api/businesses/{businessId}/conversations/{phone}` | Get conversation state | 03 |
-| POST | `/api/businesses/{businessId}/conversations` | Update conversation state | 02, 11 |
+| GET | `/api/businesses/{businessId}/conversations/{customerChannelId}` | Get conversation state (future) | 03 |
+| POST | `/api/businesses/{businessId}/conversations` | Update conversation state (future) | 13 |
 
 **Test** (once deployed):
 ```bash
@@ -161,31 +157,30 @@ cp .env.example .env
 
 **Required for Production**:
 - `GEMINI_API_KEY`
-- `WHATSAPP_ACCESS_TOKEN`
-- `WHATSAPP_PHONE_NUMBER_ID`
-- `WHATSAPP_BUSINESS_ACCOUNT_ID`
-- `META_APP_SECRET`
-- `WHATSAPP_VERIFY_TOKEN`
 - `BUSINESSOS_API_BASE_URL`
 - `BUSINESSOS_SERVICE_AUTH`
 - `N8N_ENCRYPTION_KEY` (generate: `openssl rand -hex 24`)
 - `N8N_BASE_URL` (e.g., `http://localhost:5678` or your n8n host)
+- `WEBHOOK_URL` (public HTTPS URL n8n registers with Telegram)
+- The Telegram bot token, stored as an n8n credential — not in `.env`
 
 **Development Only**:
-- `MOCK_MODE=true`
+- `MOCK_MODE=true` (deterministic intent mock; no Gemini call)
 - `LOG_LEVEL=debug`
+
+`WHATSAPP_*` variables are no longer read by any workflow. They stay commented out in `.env.example` in case a WhatsApp channel is added later.
 
 ---
 
 ## Credential Security Checklist
 
 - [ ] Never commit `.env` or credential values to Git
+- [ ] Never put the Telegram bot token in workflow JSON, docs, or chat
 - [ ] Use n8n's built-in credential encryption (set `N8N_ENCRYPTION_KEY` before first start)
-- [ ] Rotate WhatsApp access tokens regularly (Meta expires them)
+- [ ] Rotate the bot token with BotFather if it is ever exposed (`/revoke`)
 - [ ] Use least-privilege service accounts for BusinessOS API
-- [ ] Store Meta App Secret securely — never in workflow JSON
-- [ ] Verify webhook signature in production (implement in `01-whatsapp-webhook-receiver.json`)
-- [ ] Use HTTPS for webhook callback URL (ngrok for local, Cloud Run for production)
+- [ ] Verify the Telegram webhook secret in production (n8n `telegramTrigger` supports a secret token)
+- [ ] Use HTTPS for the n8n webhook URL (ngrok/Cloudflare Tunnel for local, Cloud Run for production)
 
 ---
 
@@ -193,12 +188,8 @@ cp .env.example .env
 
 | Credential | Status | Configured in n8n? | Tested? | Notes |
 |---|---|---|---|---|
+| Telegram Bot Token | ⏳ Pending | ❌ | ❌ | Create bot with @BotFather |
 | Gemini API Key | ⏳ Pending | ❌ | ❌ | Need from Google AI Studio |
-| WhatsApp Access Token | 🔴 Blocked | ❌ | ❌ | Yash setting up Meta account |
-| WhatsApp Phone Number ID | 🔴 Blocked | ❌ | ❌ | Yash setting up Meta account |
-| WhatsApp Business Account ID | 🔴 Blocked | ❌ | ❌ | Yash setting up Meta account |
-| Meta App Secret | 🔴 Blocked | ❌ | ❌ | Yash setting up Meta account |
-| WhatsApp Verify Token | 🟡 Defined | ❌ | ❌ | Define custom string |
 | BusinessOS API Base URL | 🔴 Not Deployed | ❌ | ❌ | Anjali deploying to Cloud Run |
 | BusinessOS Service Auth | 🔴 Not Generated | ❌ | ❌ | Generate after API deployed |
 | N8N Encryption Key | 🟡 Generated | ❌ | ❌ | Generate before n8n start |
@@ -208,7 +199,7 @@ cp .env.example .env
 
 ## Next Steps
 
-1. **Yash**: Complete Meta Developer account setup → provide WhatsApp credentials
+1. **Yash**: Create the bot with @BotFather → add the token as a Telegram API credential in n8n
 2. **Anjali**: Deploy BusinessOS API to Cloud Run → provide API URL and service auth
-3. **Both**: Generate `N8N_ENCRYPTION_KEY` and configure all credentials in n8n
-4. **Test**: Run Stage A mock tests → Stage B Gemini tests → Stage C Meta integration tests
+3. **Both**: Generate `N8N_ENCRYPTION_KEY`, expose n8n over HTTPS, activate workflows 01 and 11
+4. **Test**: Run the 12 Telegram cases in [telegram-setup.md](./telegram-setup.md#test-checklist) against the real bot

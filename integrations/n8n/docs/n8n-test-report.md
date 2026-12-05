@@ -1,5 +1,9 @@
 # BusinessOS — n8n Test Report
 
+> Historical snapshot from 2026-12-04, before the Telegram migration. Current
+> automated results: `npm test` (20 passing) and `npm run validate`
+> (13 workflows). See [telegram-setup.md](./telegram-setup.md).
+
 **Date**: 2026-12-04  
 **Tester**: Yash (WhatsApp Automation & Deployment)  
 **Environment**: Mock Mode (MOCK_MODE=true)  

@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
 """
-Generate GymOS workflow and supporting workflows
+LEGACY (WhatsApp era) generator for workflows 09-12.
+
+The JSON files under workflows/ are the source of truth since the Telegram
+migration. Running this would overwrite them (and re-create the old
+11-whatsapp-response-sender.json), so it is disabled.
 """
 
 import json
 import os
+import sys
+
+sys.exit(
+    "generate_workflows_4.py is legacy and disabled. "
+    "Edit integrations/n8n/workflows/*.json directly and run `npm run validate`."
+)
 
 WORKFLOWS_DIR = r"C:\Users\Yash\OneDrive\Desktop\BusinessOS\integrations\n8n\workflows"
 os.makedirs(WORKFLOWS_DIR, exist_ok=True)

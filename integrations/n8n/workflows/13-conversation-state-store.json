@@ -1,0 +1,56 @@
+{
+  "name": "BUSINESSOS — Conversation State Store",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "execute-workflow-trigger",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "/*\n  BUSINESSOS — Conversation State Store\n\n  Single persistence point for Telegram chat selection and conversation state.\n  Backed by n8n workflow static data, which is stored in the n8n database, so it\n  survives restarts and separate executions instead of dying with a JavaScript\n  global. Operations are selected with the incoming stateOp field.\n\n  Limit: static data is one JSON blob written when an execution finishes; two\n  updates for the same chat processed in the same instant can overwrite each\n  other. Fine for the MVP - replace with Firestore when the backend\n  conversation endpoint exists.\n*/\n\nconst input = $json;\nconst data = $getWorkflowStaticData('global');\ndata.chats = data.chats || {};\ndata.conversations = data.conversations || {};\n\nconst op = input.stateOp || 'noop';\nconst now = new Date().toISOString();\n\nfunction reply(extra) {\n  return [{ json: { ...input, ...extra } }];\n}\n\nif (op === 'resolve_selection') {\n  const chatId = String(input.chatId || '');\n  const chat = data.chats[chatId] || {};\n  const slug = String(input.startSlug || '');\n  if (slug) {\n    const changed = chat.selectedSlug !== slug;\n    chat.selectedSlug = slug;\n    chat.updatedAt = now;\n    data.chats[chatId] = chat;\n    return reply({ selectedSlug: slug, selectionChanged: changed });\n  }\n  return reply({ selectedSlug: chat.selectedSlug || null, selectionChanged: false });\n}\n\nif (op === 'dedupe') {\n  const chatId = String(input.chatId || '');\n  const updateId = String(input.updateId || input.providerMessageId || '');\n  const chat = data.chats[chatId] || {};\n  chat.recentUpdateIds = chat.recentUpdateIds || [];\n  const duplicate = updateId === '' || chat.recentUpdateIds.includes(updateId);\n  if (!duplicate) {\n    chat.recentUpdateIds.push(updateId);\n    if (chat.recentUpdateIds.length > 200) chat.recentUpdateIds = chat.recentUpdateIds.slice(-200);\n    chat.updatedAt = now;\n    data.chats[chatId] = chat;\n  }\n  return reply({ duplicate });\n}\n\nif (op === 'get_conversation') {\n  const key = String(input.conversationKey || '');\n  return reply({ storedConversation: key ? (data.conversations[key] || null) : null });\n}\n\nif (op === 'set_conversation') {\n  const key = String(input.conversationKey || '');\n  const patch = input.conversationStatePatch;\n  if (key && patch && typeof patch === 'object') {\n    data.conversations[key] = { ...patch, conversationKey: key, updatedAt: now };\n  }\n  return reply({ stateSaved: Boolean(key && patch) });\n}\n\nreturn reply({});\n"
+      },
+      "id": "conversation-state-store",
+      "name": "Read/Write Conversation State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Conversation State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Persistent Telegram chat/selection/conversation state. Backed by n8n workflow static data (n8n database), not by a JavaScript global. Called by workflows 02, 03 and 11 with a stateOp field.",
+    "tags": [
+      "telegram",
+      "state",
+      "persistence"
+    ],
+    "version": 1
+  },
+  "id": "conversation-state-store"
+}

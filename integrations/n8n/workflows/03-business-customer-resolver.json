@@ -14,10 +14,10 @@
     },
     {
       "parameters": {
-        "jsCode": "/*\n  BUSINESSOS — Customer and Business Resolver\n  \n  Resolves the destination business from the WhatsApp phone number ID\n  and finds/creates the customer record.\n  \n  In production, this calls the BusinessOS backend API.\n  In mock mode, uses a static mapping from environment config.\n*/\n\nconst msg = $json;\nconst mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired.\n\n// Mock business phone number to business mapping\n// In production, this comes from BusinessOS API: GET /api/businesses/by-phone/{phoneNumberId}\nconst businessMapping = {\n  '1234567890': { businessId: 'demo-business-kirana-001', businessType: 'kirana', businessName: 'Demo Kirana Store' },\n  '0987654321': { businessId: 'demo-business-stationery-001', businessType: 'stationery', businessName: 'Demo Stationery Shop' },\n  '1122334455': { businessId: 'demo-business-clothing-001', businessType: 'clothing', businessName: 'Demo Fashion Boutique' },\n  '5566778899': { businessId: 'demo-business-gym-001', businessType: 'gym', businessName: 'Demo Fitness Center' }\n};\n\nconst phoneNumberId = msg.businessPhoneNumberId;\nconst businessInfo = businessMapping[phoneNumberId] || { businessId: 'demo-business-kirana-001', businessType: 'kirana', businessName: 'Demo Kirana Store (default)' };\n\n// Customer resolution\n// In production: call BusinessOS API to find/create customer by phone\n// POST /api/businesses/{businessId}/customers/find-or-create\nconst customerPhone = msg.from;\nconst customerId = `cust-${customerPhone.replace('+', '').replace(/\\D/g, '').slice(-8)}`;\n\nconst resolved = {\n  ...msg,\n  businessId: businessInfo.businessId,\n  businessType: businessInfo.businessType,\n  businessName: businessInfo.businessName,\n  customerId: customerId,\n  customerPhone: customerPhone,\n  customerName: msg.customerName || `Customer ${customerPhone.slice(-4)}`,\n  resolvedAt: new Date().toISOString()\n};\n\nconsole.log(`Resolved business: ${businessInfo.businessName} (${businessInfo.businessType})`);\nconsole.log(`Resolved customer: ${customerId}`);\n\nreturn [{ json: resolved }];"
+        "jsCode": "/*\n  BUSINESSOS — Telegram chat identity\n\n  Extracts the /start deep-link payload (or a bare business word reply) and asks\n  the Conversation State Store which business this chat is currently using.\n  A Telegram user is never silently assigned to a default business.\n*/\n\nconst msg = $json;\n\nconst BUSINESS_SLUGS = ['kirana', 'stationery', 'clothing', 'gym'];\nconst SLUG_ALIASES = { dukaan: 'kirana', grocery: 'kirana', stationeryos: 'stationery', clothingos: 'clothing', gymos: 'gym' };\n\nconst text = String(msg.text || '').trim();\nconst words = text.toLowerCase().split(/\\s+/).filter(Boolean);\nconst bareWord = words.length === 1 ? (SLUG_ALIASES[words[0]] || words[0]) : '';\nconst rawSlug = msg.businessSlug || bareWord || '';\nconst startSlug = BUSINESS_SLUGS.includes(rawSlug) ? rawSlug : '';\nconst invalidSlug = Boolean(msg.isStartCommand) && Boolean(msg.businessSlug) && !startSlug;\n\nreturn [{\n  json: {\n    ...msg,\n    stateOp: 'resolve_selection',\n    startSlug,\n    requestedSlug: rawSlug || null,\n    invalidSlugRequested: invalidSlug,\n    selectionRequested: Boolean(msg.isStartCommand) || Boolean(startSlug)\n  }\n}];\n"
       },
-      "id": "resolve-business-customer",
-      "name": "Resolve Business & Customer",
+      "id": "resolve-chat-identity",
+      "name": "Resolve Telegram Chat Identity",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -27,15 +27,118 @@
     },
     {
       "parameters": {
-        "jsCode": "/*\n  Fetch conversation state for this customer-business pair\n  \n  In production, this calls BusinessOS API:\n  GET /api/businesses/{businessId}/conversations/{customerPhone}\n  \n  Returns state object or null if new conversation\n*/\n\nconst msg = $json;\nconst mockMode = true; // Stage A mock. Env access is blocked in n8n; flip to false once credentials are wired.\n\n// Mock conversation state store (in production: Firestore/Redis)\nconst conversationStore = global.conversationStore || new Map();\nglobal.conversationStore = conversationStore;\n\nconst conversationKey = `${msg.businessId}:${msg.customerPhone}`;\nlet conversationState = conversationStore.get(conversationKey);\n\nif (!conversationState) {\n  conversationState = {\n    businessId: msg.businessId,\n    customerPhone: msg.customerPhone,\n    conversationState: 'IDLE',\n    intent: null,\n    draftQuoteId: null,\n    collectedItems: [],\n    missingInformation: [],\n    lastProcessedMessageId: null,\n    updatedAt: new Date().toISOString()\n  };\n  conversationStore.set(conversationKey, conversationState);\n}\n\nconst enriched = {\n  ...msg,\n  conversationState: conversationState.conversationState,\n  currentIntent: conversationState.intent,\n  draftQuoteId: conversationState.draftQuoteId,\n  collectedItems: conversationState.collectedItems || [],\n  missingInformation: conversationState.missingInformation || [],\n  conversationKey: conversationKey\n};\n\nreturn [{ json: enriched }];"
+        "workflowId": {
+          "__rl": true,
+          "value": "conversation-state-store",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
       },
-      "id": "fetch-conversation-state",
-      "name": "Fetch Conversation State",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "get-business-selection",
+      "name": "Get Business Selection",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
       "position": [
         500,
         300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "/*\n  BUSINESSOS — Customer and business resolver (Telegram)\n\n  One bot serves all four businesses. The business comes from a Telegram deep\n  link (/start kirana ...) or from a bare business word, and is persisted per\n  chat by workflow 13. Customer identity is namespaced by business AND chat:\n  demo-business-kirana-001:telegram:123456789\n*/\n\nconst msg = $json;\n\nconst BUSINESSES = {\n  kirana: { businessId: 'demo-business-kirana-001', businessType: 'kirana', businessName: 'Demo Kirana Store' },\n  stationery: { businessId: 'demo-business-stationery-001', businessType: 'stationery', businessName: 'Demo Stationery Shop' },\n  clothing: { businessId: 'demo-business-clothing-001', businessType: 'clothing', businessName: 'Demo Fashion Boutique' },\n  gym: { businessId: 'demo-business-gym-001', businessType: 'gym', businessName: 'Demo Fitness Center' }\n};\n\nconst selectedSlug = msg.selectedSlug || '';\nconst business = BUSINESSES[selectedSlug] || null;\n\nconst selectionMessage = 'Welcome to BusinessOS!\\n\\nPlease choose the business you want to chat with:\\n\\n1. DukaanOS - kirana and grocery\\n2. StationeryOS - stationery and books\\n3. ClothingOS - clothing and fashion\\n4. GymOS - gym and fitness\\n\\nReply with kirana, stationery, clothing or gym.\\n\\n(You can also open our Telegram link with ?start=kirana, ?start=stationery, ?start=clothing or ?start=gym)';\n\nconst base = { ...msg, selectedBusinessSlug: selectedSlug || null };\n\nif (msg.unsupported) {\n  return [{ json: { ...base, action: 'send_response', responseText: 'I can only read text messages right now. Please type your request.', needsConfirmation: false } }];\n}\n\nif (msg.invalidSlugRequested) {\n  return [{ json: { ...base, action: 'send_response', responseText: `That business link is not valid.\\n\\n${selectionMessage}`, needsConfirmation: false } }];\n}\n\nif (!business) {\n  return [{ json: { ...base, action: 'send_response', responseText: selectionMessage, needsConfirmation: false, selectedBusinessSlug: null } }];\n}\n\nconst customerChannelId = `telegram:${msg.chatId}`;\nconst customerId = `${business.businessId}:${customerChannelId}`;\n\nconst resolved = {\n  ...base,\n  businessId: business.businessId,\n  businessType: business.businessType,\n  businessName: business.businessName,\n  customerChannelId,\n  customerId,\n  customerName: msg.customerName || `Telegram user ${msg.telegramUserId}`,\n  // A real phone number stays a separate optional field; it is never the channel identity.\n  customerPhone: msg.customerPhone || null,\n  conversationKey: customerId,\n  resolvedAt: new Date().toISOString()\n};\n\nif (msg.selectionRequested) {\n  const responseText = `Welcome to ${business.businessName}!\\n\\nHow can I help you today? You can search products, ask prices or place an order.`;\n  return [{ json: { ...resolved, action: 'send_response', responseText, needsConfirmation: false } }];\n}\n\nreturn [{ json: { ...resolved, stateOp: 'get_conversation', action: 'continue' } }];\n"
+      },
+      "id": "resolve-business-customer",
+      "name": "Resolve Business & Customer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.action === 'send_response' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "check-direct-response",
+      "name": "Direct Response Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "whatsapp-response-sender",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
+      },
+      "id": "execute-response-sender",
+      "name": "Execute Telegram Response Sender",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1250,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "conversation-state-store",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
+      },
+      "id": "get-conversation-state",
+      "name": "Get Conversation State",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1250,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "/*\n  BUSINESSOS — Merge persisted conversation state into the event.\n\n  Only state belonging to the same business + chat key is applied, so a Telegram\n  user can talk to more than one business without mixing drafts or orders.\n*/\n\nconst msg = $json;\nconst state = msg.storedConversation || null;\n\nif (!state || state.businessId !== msg.businessId) {\n  return [{ json: { ...msg, conversationState: 'IDLE', conversationStateSource: 'new' } }];\n}\n\nreturn [{\n  json: {\n    ...msg,\n    conversationState: state.conversationState || 'IDLE',\n    currentIntent: state.intent || null,\n    draftQuoteId: state.draftQuoteId || null,\n    collectedItems: state.collectedItems || [],\n    missingInformation: state.missingInformation || [],\n    leadData: state.leadData || {},\n    pendingResolvedItems: state.resolvedItems || [],\n    pendingTotalPaise: typeof state.totalPaise === 'number' ? state.totalPaise : null,\n    extractedItems: (state.extractedItems && state.extractedItems.length > 0) ? state.extractedItems : (msg.extractedItems || []),\n    conversationKey: state.conversationKey || msg.conversationKey,\n    conversationStateSource: 'persisted'\n  }\n}];\n"
+      },
+      "id": "apply-conversation-state",
+      "name": "Apply Conversation State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        400
       ]
     },
     {
@@ -53,13 +156,35 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.1,
       "position": [
-        750,
-        300
+        1750,
+        400
       ]
     }
   ],
   "connections": {
     "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Resolve Telegram Chat Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Telegram Chat Identity": {
+      "main": [
+        [
+          {
+            "node": "Get Business Selection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Business Selection": {
       "main": [
         [
           {
@@ -74,14 +199,43 @@
       "main": [
         [
           {
-            "node": "Fetch Conversation State",
+            "node": "Direct Response Needed?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Fetch Conversation State": {
+    "Direct Response Needed?": {
+      "main": [
+        [
+          {
+            "node": "Execute Telegram Response Sender",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Conversation State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Conversation State": {
+      "main": [
+        [
+          {
+            "node": "Apply Conversation State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Conversation State": {
       "main": [
         [
           {
@@ -98,13 +252,14 @@
     "executionOrder": "v1"
   },
   "meta": {
-    "description": "Resolves the destination business from WhatsApp phone number ID and finds/creates customer record. Fetches conversation state for context-aware processing.",
+    "description": "Resolves the business from the Telegram deep link (/start slug) or the stored chat selection, maps it to an existing business ID, namespaces the customer as businessId:telegram:chatId and loads persisted conversation state.",
     "tags": [
+      "telegram",
       "business-resolution",
       "customer-resolution",
       "conversation-state"
     ],
-    "version": 1
+    "version": 2
   },
   "id": "business-customer-resolver"
 }

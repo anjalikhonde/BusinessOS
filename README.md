@@ -15,9 +15,14 @@
 | `design.md` | UI design source of truth and frontend implementation rules |
 | `data-model.md` | Shared and workspace-specific Firestore data model |
 | `api-contract.md` | Minimal backend API and webhook contracts |
-| `whatsapp-integration.md` | WhatsApp + Gemini + n8n workflow and operational safeguards |
+| `whatsapp-integration.md` | WhatsApp + Gemini + n8n workflow and operational safeguards (channel layer superseded by Telegram) |
 | `deployment.md` | Cloud Run deployment checklist and environment configuration |
 | `team-ownership.md` | Team responsibilities and handoff boundaries |
+
+**Channel update:** the n8n workflows now run on Telegram, not WhatsApp. See
+[`integrations/n8n/docs/telegram-setup.md`](integrations/n8n/docs/telegram-setup.md)
+for setup and the test checklist. The rest of this pack still describes the
+original WhatsApp baseline.
 
 ## Current baseline vs confirmed implementation
 

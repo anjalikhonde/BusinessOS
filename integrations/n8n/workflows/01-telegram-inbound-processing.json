@@ -1,0 +1,92 @@
+{
+  "name": "BUSINESSOS — Telegram Inbound Processing",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "telegram-trigger",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        300
+      ],
+      "webhookId": "8f4f0f2e-6a71-4f3d-9a4b-2f1c7d0e5b31"
+    },
+    {
+      "parameters": {
+        "jsCode": "/*\n  BUSINESSOS — Telegram inbound normalizer\n\n  The n8n Telegram Trigger emits the raw Telegram update object:\n  { update_id, message: { message_id, from, chat, date, text, ... } }\n  This node converts it into the provider-neutral event used by workflows 02-12.\n*/\n\nconst update = $json || {};\nconst message = update.message || null;\n\nif (!message) {\n  return [{ json: { provider: 'telegram', error: 'Telegram update has no message', updateId: update.update_id ? String(update.update_id) : null, rawPayload: update } }];\n}\n\nconst text = typeof message.text === 'string' ? message.text : '';\nconst startMatch = text.match(/^\\/start(?:@[A-Za-z0-9_]+)?(?:\\s+(\\S+))?$/i);\nconst customerName = [message.from?.first_name, message.from?.last_name].filter(Boolean).join(' ') || message.from?.username || null;\n\n// Only text is processed in the MVP; other media is reported and handled gracefully.\nconst knownTypes = ['photo', 'audio', 'document', 'video', 'voice', 'sticker', 'location', 'contact', 'video_note', 'animation', 'poll', 'dice'];\nconst messageType = text ? 'text' : (knownTypes.find(t => message[t]) || 'unsupported');\n\nreturn [{\n  json: {\n    provider: 'telegram',\n    providerMessageId: String(update.update_id),\n    updateId: String(update.update_id),\n    telegramMessageId: String(message.message_id),\n    chatId: String(message.chat.id),\n    chatType: message.chat.type || null,\n    telegramUserId: String(message.from.id),\n    telegramUsername: message.from.username || null,\n    customerName,\n    messageType,\n    text,\n    command: startMatch ? '/start' : (text.startsWith('/') ? text.split(/[\\s@]/)[0] : null),\n    isStartCommand: Boolean(startMatch),\n    businessSlug: startMatch && startMatch[1] ? startMatch[1].toLowerCase() : null,\n    unsupported: messageType !== 'text',\n    receivedAt: message.date ? new Date(message.date * 1000).toISOString() : new Date().toISOString(),\n    rawPayload: update\n  }\n}];\n"
+      },
+      "id": "normalize-message",
+      "name": "Normalize Telegram Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "message-normalizer",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
+      },
+      "id": "execute-normalizer",
+      "name": "Execute Message Normalizer Workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        750,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Telegram Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Telegram Update": {
+      "main": [
+        [
+          {
+            "node": "Execute Message Normalizer Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Receives Telegram updates through the n8n Telegram Trigger, normalizes them into the internal provider-neutral event (chatId, telegramUserId, updateId, text) and hands off to workflow 02.",
+    "tags": [
+      "telegram",
+      "inbound",
+      "receiver"
+    ],
+    "version": 2
+  },
+  "id": "telegram-inbound-processing"
+}

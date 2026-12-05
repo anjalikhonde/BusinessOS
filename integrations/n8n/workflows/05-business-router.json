@@ -14,7 +14,7 @@
     },
     {
       "parameters": {
-        "jsCode": "/*\n  BUSINESSOS — Business Router\n  \n  Routes the classified intent to the appropriate module-specific workflow\n  based on businessType and intent.\n*/\n\nconst msg = $json;\nconst businessType = msg.businessType;\nconst intent = msg.intent;\n\nconst routeMap = {\n  kirana: { workflowId: 'dukaan-order-workflow', workflowName: 'DukaanOS Order Workflow' },\n  stationery: { workflowId: 'stationery-order-workflow', workflowName: 'StationeryOS Order Workflow' },\n  clothing: { workflowId: 'clothing-order-workflow', workflowName: 'ClothingOS Order Workflow' },\n  gym: { workflowId: 'gym-enquiry-workflow', workflowName: 'GymOS Enquiry Workflow' }\n};\n\nconst route = routeMap[businessType];\n\nif (!route) {\n  return [{ json: { ...msg, error: `Unknown business type: ${businessType}`, action: 'error' } }];\n}\n\nconst noWorkflowIntents = ['greeting', 'human_handoff', 'unknown'];\nif (noWorkflowIntents.includes(intent)) {\n  return [{ json: { ...msg, action: 'handle_directly', route: null } }];\n}\n\nreturn [{ json: { ...msg, route, action: 'route_to_workflow' } }];"
+        "jsCode": "/*\n  BUSINESSOS — Business Router\n\n  Routes a classified message to a module workflow, to the order confirmation\n  handler, or answers greeting/handoff/unknown intents directly. Module\n  workflows stay provider-independent: they never send messages themselves.\n*/\n\nconst msg = $json;\nconst businessType = msg.businessType;\nconst intent = msg.intent;\nconst text = String(msg.text || '').trim().toLowerCase();\n\nconst routeMap = {\n  kirana: { workflowId: 'dukaan-order-workflow', workflowName: 'DukaanOS Order Workflow' },\n  stationery: { workflowId: 'stationery-order-workflow', workflowName: 'StationeryOS Order Workflow' },\n  clothing: { workflowId: 'clothing-order-workflow', workflowName: 'ClothingOS Order Workflow' },\n  gym: { workflowId: 'gym-enquiry-workflow', workflowName: 'GymOS Enquiry Workflow' }\n};\n\nconst isConfirmationReply = /^(yes|y|yeah|yep|sure|ok|okay|confirm|haan|han|bilkul|theek hai|no|n|nope|nah|cancel|dont|don't|nahi|nhi|mat karo|cancel karo)\\b/i.test(text);\n\nif (msg.conversationState === 'AWAITING_CONFIRMATION' && isConfirmationReply) {\n  return [{ json: { ...msg, intent: 'order_confirmation', route: { workflowId: 'order-confirmation-handler', workflowName: 'Order Confirmation Handler' }, action: 'route_to_workflow' } }];\n}\n\nconst route = routeMap[businessType];\n\nif (!route) {\n  return [{ json: { ...msg, error: `Unknown business type: ${businessType}`, action: 'error' } }];\n}\n\nconst noWorkflowIntents = ['greeting', 'human_handoff', 'unknown'];\nif (noWorkflowIntents.includes(intent)) {\n  return [{ json: { ...msg, action: 'handle_directly', route: null } }];\n}\n\nreturn [{ json: { ...msg, route, action: 'route_to_workflow' } }];\n"
       },
       "id": "determine-route",
       "name": "Determine Route",
@@ -100,7 +100,7 @@
         "source": "database"
       },
       "id": "execute-response-sender",
-      "name": "Execute WhatsApp Response Sender",
+      "name": "Execute Telegram Response Sender",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.1,
       "position": [
@@ -154,7 +154,7 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -165,7 +165,7 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -178,13 +178,13 @@
     "executionOrder": "v1"
   },
   "meta": {
-    "description": "Routes classified intents to the appropriate module-specific workflow (DukaanOS, StationeryOS, ClothingOS, GymOS) based on businessType. Handles greeting/handoff/unknown directly.",
+    "description": "Routes classified intents to the module workflows, detects Yes/No order confirmations and sends them to workflow 10, and answers greeting/handoff/unknown directly through the Telegram sender.",
     "tags": [
       "routing",
       "business-router",
       "module-dispatch"
     ],
-    "version": 1
+    "version": 2
   },
   "id": "business-router"
 }

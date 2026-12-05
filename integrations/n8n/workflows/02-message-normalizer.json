@@ -14,14 +14,33 @@
     },
     {
       "parameters": {
-        "jsCode": "/*\n  BUSINESSOS — Message Normalizer\n  \n  This workflow receives the raw normalized message from the webhook receiver\n  and performs additional validation, deduplication, and enrichment.\n  \n  Input: Normalized message from webhook receiver\n  Output: Enriched message ready for intent classification\n*/\n\nconst msg = $json;\n\n// Deduplication check using providerMessageId\n// In production, this would check a persistent store (Redis/Firestore)\n// For mock mode, we'll use a simple in-memory set (resets on workflow restart)\nconst processedIds = global.processedMessageIds || new Set();\nglobal.processedMessageIds = processedIds;\n\nconst messageId = msg.providerMessageId;\nif (processedIds.has(messageId)) {\n  console.log(`Duplicate message detected: ${messageId}`);\n  return [{ json: { ...msg, duplicate: true, action: 'skip' } }];\n}\n\nprocessedIds.add(messageId);\n\n// Keep only last 10000 IDs to prevent memory leak\nif (processedIds.size > 10000) {\n  const first = processedIds.values().next().value;\n  processedIds.delete(first);\n}\n\n// Validate required fields\nconst required = ['providerMessageId', 'businessPhoneNumberId', 'from', 'messageType'];\nconst missing = required.filter(f => !msg[f]);\nif (missing.length > 0) {\n  return [{ json: { ...msg, error: `Missing required fields: ${missing.join(', ')}`, action: 'error' } }];\n}\n\n// Enrich with business context placeholder\n// The Business Resolver workflow will fill this in\nconst enriched = {\n  ...msg,\n  duplicate: false,\n  action: 'process',\n  businessId: null,\n  businessType: null,\n  businessName: null,\n  customerId: null,\n  customerName: msg.contactName,\n  conversationState: 'IDLE',\n  draftQuoteId: null,\n  lastProcessedMessageId: messageId,\n  processedAt: new Date().toISOString()\n};\n\nreturn [{ json: enriched }];"
+        "jsCode": "/*\n  BUSINESSOS — Message Normalizer (provider-neutral)\n\n  Validates the Telegram event produced by workflow 01 and enriches it for the\n  resolver. Duplicate detection is NOT done here: it is delegated to the\n  Conversation State Store (workflow 13), which persists seen update IDs in the\n  n8n database instead of a JavaScript global that dies with the process.\n*/\n\nconst msg = $json;\n\nconst required = ['provider', 'providerMessageId', 'chatId', 'telegramUserId', 'messageType'];\nconst missing = required.filter(f => !msg[f]);\n\nconst enriched = {\n  ...msg,\n  stateOp: 'dedupe',\n  duplicate: false,\n  action: missing.length > 0 ? 'error' : (msg.unsupported ? 'unsupported' : 'process'),\n  potentialMissingFields: missing,\n  businessId: null,\n  businessType: null,\n  businessName: null,\n  customerId: null,\n  customerName: msg.customerName || null,\n  conversationState: 'IDLE',\n  draftQuoteId: null,\n  lastProcessedMessageId: msg.providerMessageId || null,\n  processedAt: new Date().toISOString()\n};\n\nif (missing.length > 0) {\n  enriched.error = `Missing required fields: ${missing.join(', ')}`;\n}\n\nreturn [{ json: enriched }];\n"
       },
       "id": "normalize-and-dedup",
-      "name": "Normalize, Deduplicate & Enrich",
+      "name": "Normalize, Validate & Enrich",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "conversation-state-store",
+          "mode": "id"
+        },
+        "options": {},
+        "source": "database"
+      },
+      "id": "dedupe-update",
+      "name": "Deduplicate via Conversation State Store",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        500,
         300
       ]
     },
@@ -54,7 +73,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        500,
+        750,
         300
       ]
     },
@@ -87,7 +106,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        500,
+        750,
         500
       ]
     },
@@ -100,7 +119,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        750,
+        1000,
         200
       ]
     },
@@ -113,7 +132,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        750,
+        1000,
         500
       ]
     },
@@ -132,7 +151,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.1,
       "position": [
-        750,
+        1000,
         300
       ]
     }
@@ -142,14 +161,25 @@
       "main": [
         [
           {
-            "node": "Normalize, Deduplicate & Enrich",
+            "node": "Normalize, Validate & Enrich",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Normalize, Deduplicate & Enrich": {
+    "Normalize, Validate & Enrich": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate via Conversation State Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate via Conversation State Store": {
       "main": [
         [
           {
@@ -202,13 +232,14 @@
     "executionOrder": "v1"
   },
   "meta": {
-    "description": "Validates, deduplicates, and enriches inbound WhatsApp messages. Checks providerMessageId for idempotency. Triggers Business Resolver workflow.",
+    "description": "Validates the Telegram event, deduplicates it through the Conversation State Store (workflow 13) and enriches it before the Business Resolver.",
     "tags": [
       "normalization",
       "deduplication",
-      "validation"
+      "validation",
+      "telegram"
     ],
-    "version": 1
+    "version": 2
   },
   "id": "message-normalizer"
 }

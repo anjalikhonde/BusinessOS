@@ -14,7 +14,7 @@
     },
     {
       "parameters": {
-        "jsCode": "/*\n  BUSINESSOS — Order Confirmation Handler\n  \n  Handles customer confirmation responses (Yes/No) for pending orders.\n  Updates conversation state and triggers order commitment or cancellation.\n*/\n\nconst msg = $json;\nconst text = (msg.text || '').toLowerCase().trim();\nconst conversationState = msg.conversationState;\n\n// Only process if we're awaiting confirmation\nif (conversationState !== 'AWAITING_CONFIRMATION') {\n  return [{ json: { ...msg, action: 'continue', reason: 'Not awaiting confirmation' } }];\n}\n\nconst affirmative = ['yes', 'y', 'yeah', 'yep', 'sure', 'ok', 'okay', 'confirm', 'haan', 'han', 'bilkul', 'theek hai'];\nconst negative = ['no', 'n', 'nope', 'nah', 'cancel', 'dont', 'don\\'t', 'nahi', 'nhi', 'mat karo', 'cancel karo'];\n\nlet customerConfirmation = null;\nlet responseText = '';\nlet nextAction = '';\nlet newConversationState = conversationState;\n\nif (affirmative.some(w => text.includes(w))) {\n  customerConfirmation = true;\n  responseText = 'Great! Confirming your order...';\n  nextAction = 'commit_order';\n  newConversationState = 'ORDER_COMMITTING';\n} else if (negative.some(w => text.includes(w))) {\n  customerConfirmation = false;\n  responseText = 'No problem! Your order has been cancelled. Let me know if you\\'d like to start a new order.';\n  nextAction = 'cancel_order';\n  newConversationState = 'IDLE';\n  \n  // Clear draft quote\n  const conversationStore = global.conversationStore || new Map();\n  const key = `${msg.businessId}:${msg.customerPhone}`;\n  const state = conversationStore.get(key) || {};\n  state.conversationState = 'IDLE';\n  state.draftQuoteId = null;\n  state.collectedItems = [];\n  state.updatedAt = new Date().toISOString();\n  conversationStore.set(key, state);\n} else {\n  responseText = 'Please reply with \"Yes\" to confirm or \"No\" to cancel your order.';\n  nextAction = 'await_confirmation';\n  newConversationState = 'AWAITING_CONFIRMATION';\n}\n\nconst result = { ...msg, customerConfirmation, responseText, nextAction, conversationState: newConversationState, needsConfirmation: customerConfirmation === null };\nreturn [{ json: result }];"
+        "jsCode": "/*\n  BUSINESSOS — Order confirmation handler (Telegram)\n\n  Workflow 05 routes here when the customer replies with a confirmation word\n  while the conversation is AWAITING_CONFIRMATION. \"Yes\" re-runs the same\n  module workflow with the persisted draft, so the order is created once;\n  \"No\" cancels the draft. Duplicate Telegram updates are already dropped by the\n  deduplication step in workflow 02, so the same confirmation cannot create a\n  second order.\n*/\n\nconst msg = $json;\nconst text = String(msg.text || '').toLowerCase().trim();\nconst conversationState = msg.conversationState;\n\nif (conversationState !== 'AWAITING_CONFIRMATION') {\n  return [{ json: { ...msg, action: 'ignore', responseText: '', reason: 'Not awaiting confirmation' } }];\n}\n\nconst affirmative = ['yes', 'y', 'yeah', 'yep', 'sure', 'ok', 'okay', 'confirm', 'haan', 'han', 'bilkul', 'theek hai'];\nconst negative = ['no', 'n', 'nope', 'nah', 'cancel', 'dont', 'don\\'t', 'nahi', 'nhi', 'mat karo', 'cancel karo'];\n\nconst isAffirmative = affirmative.some(w => text === w || text.startsWith(w + ' '));\nconst isNegative = negative.some(w => text === w || text.startsWith(w + ' '));\n\nif (isAffirmative) {\n  const moduleWorkflowIds = {\n    kirana: 'dukaan-order-workflow',\n    stationery: 'stationery-order-workflow',\n    clothing: 'clothing-order-workflow'\n  };\n  const workflowId = moduleWorkflowIds[msg.module || msg.businessType] || null;\n\n  if (!workflowId) {\n    return [{ json: { ...msg, action: 'send_response', responseText: \"There's nothing to confirm right now.\", needsConfirmation: false, conversationState: 'IDLE' } }];\n  }\n\n  return [{\n    json: {\n      ...msg,\n      action: 'commit_order',\n      intent: 'create_order',\n      customerConfirmation: true,\n      // Module workflows commit only from AWAITING_CONFIRMATION + customerConfirmation.\n      conversationState: 'AWAITING_CONFIRMATION',\n      targetWorkflowId: workflowId\n    }\n  }];\n}\n\nif (isNegative) {\n  return [{\n    json: {\n      ...msg,\n      action: 'cancel_order',\n      customerConfirmation: false,\n      responseText: 'No problem, your order has been cancelled. Let me know if you want to start a new order.',\n      needsConfirmation: false,\n      conversationState: 'IDLE',\n      draftQuoteId: null,\n      collectedItems: [],\n      extractedItems: []\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ...msg,\n    action: 'send_response',\n    responseText: 'Please reply with \"Yes\" to confirm or \"No\" to cancel your order.',\n    needsConfirmation: true,\n    conversationState: 'AWAITING_CONFIRMATION'\n  }\n}];\n"
       },
       "id": "handle-confirmation",
       "name": "Handle Confirmation Response",
@@ -95,7 +95,7 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "={{ $json.module }}-order-workflow",
+          "value": "={{ $json.targetWorkflowId }}",
           "mode": "id"
         },
         "options": {},
@@ -121,7 +121,7 @@
         "source": "database"
       },
       "id": "execute-response-sender",
-      "name": "Execute WhatsApp Response Sender",
+      "name": "Execute Telegram Response Sender",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.1,
       "position": [
@@ -175,14 +175,14 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -193,7 +193,7 @@
       "main": [
         [
           {
-            "node": "Execute WhatsApp Response Sender",
+            "node": "Execute Telegram Response Sender",
             "type": "main",
             "index": 0
           }
@@ -206,13 +206,14 @@
     "executionOrder": "v1"
   },
   "meta": {
-    "description": "Handles customer Yes/No confirmation for pending orders. Triggers order commitment or cancellation based on response.",
+    "description": "Handles Telegram Yes/No confirmation replies. Confirming re-runs the matching module workflow once with the persisted draft; cancelling clears it.",
     "tags": [
       "confirmation",
       "order-commit",
-      "cancellation"
+      "cancellation",
+      "telegram"
     ],
-    "version": 1
+    "version": 2
   },
   "id": "order-confirmation-handler"
 }

@@ -1,10 +1,21 @@
 #!/usr/bin/env python3
 """
-Regenerate all 12 n8n workflows with proper Execute Workflow Trigger nodes
+LEGACY (WhatsApp era) generator for workflows 01-05.
+
+The JSON files under workflows/ are now the source of truth: they were
+rewritten by hand for the Telegram migration (workflow 01 is new, 02/03/05
+and 13 were restructured). Running this script would overwrite them with the
+old WhatsApp definitions, so it is disabled.
 """
 
 import json
 import os
+import sys
+
+sys.exit(
+    "generate_workflows_v2_part1.py is legacy and disabled. "
+    "Edit integrations/n8n/workflows/*.json directly and run `npm run validate`."
+)
 
 WORKFLOWS_DIR = r"C:\Users\Yash\OneDrive\Desktop\BusinessOS\integrations\n8n\workflows"
 os.makedirs(WORKFLOWS_DIR, exist_ok=True)

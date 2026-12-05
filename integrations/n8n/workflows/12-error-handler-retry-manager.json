@@ -73,7 +73,7 @@
     },
     {
       "parameters": {
-        "jsCode": "/*\n  Handle dead letter - log for manual review\n*/\nconst msg = $json;\nconsole.error(`[DEAD LETTER] Workflow: ${msg.workflowName}, Customer: ${msg.from}, Business: ${msg.businessId}, Error: ${msg.error}, Type: ${msg.errorType}, Retries: ${msg.retryCount}`);\n\n// In production: save to Firestore dead_letter collection\n// Send alert to admin\n// Notify customer of technical issue\n\nconst customerMessage = `We're experiencing a technical issue. Our team has been notified and will assist you shortly. Please try again in a few minutes.`;\n\nreturn [{ json: { ...msg, deadLetterLogged: true, customerNotification: customerMessage } }];"
+        "jsCode": "/*\n  Handle dead letter - log for manual review\n*/\nconst msg = $json;\nconsole.error(`[DEAD LETTER] Workflow: ${msg.workflowName}, Customer: ${msg.customerChannelId || msg.chatId || 'unknown'}, Business: ${msg.businessId}, Error: ${msg.error}, Type: ${msg.errorType}, Retries: ${msg.retryCount}`);\n\n// In production: save to Firestore dead_letter collection\n// Send alert to admin\n// Notify customer of technical issue\n\nconst customerMessage = `We're experiencing a technical issue. Our team has been notified and will assist you shortly. Please try again in a few minutes.`;\n\nreturn [{ json: { ...msg, deadLetterLogged: true, customerNotification: customerMessage } }];"
       },
       "id": "handle-dead-letter",
       "name": "Handle Dead Letter",
@@ -169,7 +169,7 @@
       "dead-letter",
       "reliability"
     ],
-    "version": 1
+    "version": 2
   },
   "id": "error-handler-retry-manager"
 }
