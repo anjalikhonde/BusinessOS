@@ -5,7 +5,8 @@
   "description": "n8n workflow definitions for the BusinessOS Telegram integration",
   "scripts": {
     "validate": "node tests/validate.mjs",
-    "test": "node --test tests/telegram-flow.test.mjs",
+    "engine:sync": "node sync-engine.mjs",
+    "test": "node --test tests/telegram-flow.test.mjs tests/engine-sync.test.mjs tests/conversation-intelligence.test.mjs",
     "import": "npx n8n import:workflow --input=workflows"
   },
   "dependencies": {

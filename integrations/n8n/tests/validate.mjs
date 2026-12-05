@@ -96,8 +96,11 @@ for (const { file, wf } of workflows) {
   const raw = JSON.stringify(wf).split(LEGACY_SENDER_ID).join('LEGACY_SENDER_ID');
   if (/whatsapp/i.test(raw)) fail(file, 'WhatsApp reference remains');
   if (/graph\.facebook|phone_number_id|businessPhoneNumberId|WHATSAPP_|META_/i.test(raw)) fail(file, 'Meta/WhatsApp API reference remains');
-  if (/customerPhone/.test(raw) && !file.startsWith('03-') && !file.startsWith('09-')) {
-    fail(file, 'customerPhone used outside the optional phone passthrough and the gym lead field');
+  // Phone is an optional customer-provided contact field, never the chat
+  // identity. It is read by the resolver, the central understanding step and
+  // the gym lead workflow only.
+  if (/customerPhone/.test(raw) && !['03-', '04-', '09-'].some((prefix) => file.startsWith(prefix))) {
+    fail(file, 'customerPhone used outside the optional phone passthrough, NLU and gym lead field');
   }
   if (/\bmsg\.from\b|\bmsg\.businessPhoneNumberId\b/.test(raw)) fail(file, 'WhatsApp customer identity remains');
 }
