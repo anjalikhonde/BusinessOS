@@ -57,7 +57,8 @@ const code = {
   senderPrepare: nodeCode(wf11, 'send-response'),
   senderCapture: nodeCode(wf11, 'capture-telegram-response'),
   store: nodeCode(wf13, 'conversation-state-store'),
-  gemini: nodeCode(wf04, 'gemini-call')
+  gemini: nodeCode(wf04, 'gemini-call'),
+  mockClass: nodeCode(wf04, 'use-mock-classification')
 };
 
 async function run(jsCode, input, extras = {}) {
@@ -339,8 +340,10 @@ test('Gemini stays in mock mode without a key and still classifies an order', as
     businessName: 'Demo Kirana Store',
     systemPrompt: 'prompt'
   }, { env: {} });
-  assert.equal(out.mock, true);
-  const parsed = JSON.parse(out.text);
+  assert.equal(out.useLive, false);
+  const [mock] = await run(code.mockClass, out, { env: {} });
+  assert.equal(mock.mock, true);
+  const parsed = JSON.parse(mock.text);
   assert.equal(parsed.intent, 'create_order');
   assert.equal(parsed.businessType, 'kirana');
   assert.equal(parsed.items[0].quantity, 2);
@@ -423,4 +426,112 @@ test('conversation state is only written after a successful send', async () => {
   assert.equal(saved.conversationState, 'AWAITING_CONFIRMATION');
   assert.equal(saved.lastOrderId, null);
   assert.equal(saved.lastMessageSent, 'Order summary');
+});
+
+test('stock clarification has the item list it renders instead of crashing', async () => {
+  const [out] = await run(code.dukaanProcess, {
+    businessId: 'demo-business-kirana-001',
+    businessName: 'Demo Kirana Store',
+    businessType: 'kirana',
+    intent: 'create_order',
+    conversationState: 'IDLE',
+    missingInformation: [],
+    extractedItems: [{ productQuery: 'soap', quantity: 999, unit: 'piece' }]
+  });
+  assert.equal(out.nextAction, 'clarify_stock');
+  assert.equal(out.outOfStockItems.length, 1);
+  assert.equal(out.outOfStockItems[0].availableQuantity, 90);
+
+  const [clarified] = await run(nodeCode(wf06, 'clarify-stock'), out);
+  assert.match(clarified.responseText, /limited stock/);
+  assert.match(clarified.responseText, /you asked for/);
+});
+
+test('mock classifier reads unitless items such as 1 soap', async () => {
+  const [out] = await run(code.gemini, {
+    effectiveText: '2 kg rice and 1 soap',
+    businessType: 'kirana',
+    businessName: 'Demo Kirana Store',
+    systemPrompt: 'prompt'
+  }, { env: {} });
+  const [mock] = await run(code.mockClass, out, { env: {} });
+  const parsed = JSON.parse(mock.text);
+  assert.equal(parsed.items.length, 2);
+  assert.deepEqual(parsed.items.map((i) => [i.productQuery, i.quantity, i.unit]), [
+    ['rice', 2, 'kg'],
+    ['soap', 1, 'piece']
+  ]);
+});
+
+test('mock classifier extracts clothing size and colour from the order phrase', async () => {
+  const [out] = await run(code.gemini, {
+    effectiveText: '2 kurtis size M in blue',
+    businessType: 'clothing',
+    businessName: 'Demo Fashion Boutique',
+    systemPrompt: 'prompt'
+  }, { env: {} });
+  const [mock] = await run(code.mockClass, out, { env: {} });
+  const parsed = JSON.parse(mock.text);
+  assert.equal(parsed.intent, 'create_order');
+  assert.equal(parsed.items.length, 1);
+  assert.equal(parsed.items[0].productQuery, 'kurtis');
+  assert.equal(parsed.items[0].quantity, 2);
+  assert.equal(parsed.items[0].size, 'M');
+  assert.equal(parsed.items[0].colour, 'Blue');
+});
+
+test('a non-idle conversation keeps routing to its module on an unclear reply', async () => {
+  const [routed] = await run(code.route, {
+    conversationState: 'CLARIFYING_PRODUCT',
+    text: '1',
+    intent: 'unknown',
+    businessType: 'kirana',
+    businessName: 'Demo Kirana Store'
+  });
+  assert.equal(routed.action, 'route_to_workflow');
+  assert.equal(routed.route.workflowId, 'dukaan-order-workflow');
+});
+
+test('a numbered reply resolves the pending ambiguous product', async () => {
+  const [out] = await run(code.dukaanProcess, {
+    businessId: 'demo-business-kirana-001',
+    businessName: 'Demo Kirana Store',
+    businessType: 'kirana',
+    intent: 'unknown',
+    conversationState: 'CLARIFYING_PRODUCT',
+    missingInformation: [],
+    text: '1',
+    extractedItems: [
+      { productQuery: 'rice', quantity: 2, unit: 'kg' },
+      { productQuery: 'soap', quantity: 1, unit: 'piece' }
+    ],
+    pendingAmbiguity: {
+      query: 'rice',
+      requestedQuantity: 2,
+      matches: [
+        { productId: 'KIR-001', name: 'Basmati Rice Premium', unit: 'kg', pricePaise: 12500 },
+        { productId: 'KIR-002', name: 'Kolam Rice', unit: 'kg', pricePaise: 6200 }
+      ]
+    }
+  });
+  assert.equal(out.nextAction, 'await_confirmation');
+  assert.equal(out.resolvedItems.length, 2);
+  assert.equal(out.resolvedItems[0].productId, 'KIR-001');
+  assert.equal(out.pendingAmbiguity, null);
+});
+
+test('clothing variant stock is stable across executions', async () => {
+  const input = {
+    businessId: 'demo-business-clothing-001',
+    businessName: 'Demo Fashion Boutique',
+    businessType: 'clothing',
+    intent: 'create_order',
+    conversationState: 'IDLE',
+    missingInformation: [],
+    extractedItems: [{ productQuery: 'kurti', quantity: 2, unit: 'piece', size: 'M', colour: 'Blue' }]
+  };
+  const [first] = await run(code.clothingProcess, input);
+  const [second] = await run(code.clothingProcess, input);
+  assert.equal(first.nextAction, second.nextAction);
+  assert.equal(first.resolvedItems[0]?.availableQuantity, second.resolvedItems[0]?.availableQuantity);
 });

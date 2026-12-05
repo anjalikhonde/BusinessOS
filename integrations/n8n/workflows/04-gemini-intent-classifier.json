@@ -27,20 +27,100 @@
     },
     {
       "parameters": {
-        "jsCode": "/*\n  BUSINESSOS — Intent classification (Gemini, or deterministic mock)\n\n  Gemini is called only when the n8n instance exposes GEMINI_API_KEY and\n  MOCK_MODE is not \"true\". No secret is stored in this workflow. Without a key\n  the deterministic classifier below is the mock, never the production path.\n*/\n\nconst data = $json;\n\nfunction readEnv(name) {\n  try { if (typeof $env !== 'undefined' && $env[name]) return String($env[name]); } catch (e) {}\n  try { if (typeof process !== 'undefined' && process.env && process.env[name]) return String(process.env[name]); } catch (e) {}\n  return '';\n}\n\nconst mockMode = (readEnv('MOCK_MODE') || 'true').toLowerCase() !== 'false';\nconst apiKey = readEnv('GEMINI_API_KEY');\nconst model = readEnv('GEMINI_MODEL') || 'gemini-1.5-flash';\nconst text = (data.effectiveText || '').toLowerCase();\n\nfunction classify(t) {\n  if (/^(hi|hello|hey|namaste|start)\\b/.test(t)) return 'greeting';\n  if (/\\b(human|agent|person|talk to|representative)\\b/.test(t)) return 'human_handoff';\n  if (/\\b(status|track|where is|order status)\\b/.test(t)) return 'order_status';\n  if (/\\b(membership|plans?|join|fee|fees|charges)\\b/.test(t)) return 'membership_enquiry';\n  if (/\\b(price|cost|rate|kitne|how much)\\b/.test(t)) return 'price_enquiry';\n  if (/\\b(stock|available|in stock|milta|mil jayega)\\b/.test(t)) return 'stock_enquiry';\n  if (/\\b(order|buy|purchase|want|need|give me|chahiye)\\b/.test(t)) return 'create_order';\n  return 'unknown';\n}\n\nfunction parseItems(t) {\n  const segs = t.split(/\\s+and\\s+|,|\\+|&/i).map(function (s) { return s.trim(); }).filter(Boolean);\n  const items = [];\n  for (const seg of segs) {\n    const m = seg.match(/(\\d+(?:\\.\\d+)?)\\s*(kg|kgs|g|gram|grams|litre|liter|litres|liters|l|ml|piece|pieces|packet|packets|pack|packs|box|boxes|ream|reams|set|sets)\\b/i);\n    if (!m) continue;\n    let unit = m[2].toLowerCase();\n    if (/^kgs?$/.test(unit)) unit = 'kg';\n    else if (/^gr?ams?$/.test(unit)) unit = 'g';\n    else if (/^(litre|liter|litres|liters|l)$/.test(unit)) unit = 'litre';\n    else if (/^pieces?$/.test(unit)) unit = 'piece';\n    else if (/^packets?$/.test(unit)) unit = 'packet';\n    else if (/^packs?$/.test(unit)) unit = 'pack';\n    else if (/^boxes?$/.test(unit)) unit = 'box';\n    else if (/^reams?$/.test(unit)) unit = 'ream';\n    else if (/^sets?$/.test(unit)) unit = 'set';\n    const productQuery = seg.replace(m[0], '')\n      .replace(/^(i want|i need|give me|order|buy|need|please|mujhe|chahiye)\\s+/i, '')\n      .trim();\n    const sizeMatch = seg.match(/\\b(?:size\\s*)?([smlxl]{1,4}|[2-4]\\d)\\b/i);\n    const colourMatch = seg.match(/\\b(black|white|blue|red|green|grey|gray|navy|pink|maroon|beige|olive|teal|purple|yellow|brown)\\b/i);\n    if (productQuery) items.push({\n      productQuery: productQuery,\n      quantity: parseFloat(m[1]),\n      unit: unit,\n      size: sizeMatch ? sizeMatch[1].toUpperCase() : null,\n      colour: colourMatch ? colourMatch[1].charAt(0).toUpperCase() + colourMatch[1].slice(1).toLowerCase() : null\n    });\n  }\n  return items;\n}\n\nvar intent = classify(text);\nvar items = [];\nif (intent === 'create_order') items = parseItems(text);\n\nvar result = {\n  intent: intent,\n  businessType: data.businessType,\n  items: items,\n  fulfilmentMethod: null,\n  missingInformation: (intent === 'create_order' && items.length === 0) ? ['products'] : [],\n  confidence: intent === 'unknown' ? 0.4 : 0.9\n};\n\nif (mockMode || !apiKey) {\n  return [{ json: { ...data, text: JSON.stringify(result), mock: true, note: mockMode ? 'MOCK_MODE=true' : 'GEMINI_API_KEY missing, used deterministic classifier' } }];\n}\n\nvar url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + apiKey;\nvar body = {\n  contents: [{ role: 'user', parts: [{ text: data.systemPrompt + '\\n\\nCUSTOMER MESSAGE: ' + data.effectiveText + '\\n\\nRespond with ONLY the JSON object.' }] }],\n  generationConfig: { temperature: 0.1, maxOutputTokens: 1024 }\n};\n\ntry {\n  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });\n  const res = await response.json();\n  if (!response.ok) throw new Error((res && res.error && res.error.message) || ('Gemini HTTP ' + response.status));\n  const out = res && res.candidates && res.candidates[0] && res.candidates[0].content && res.candidates[0].content.parts && res.candidates[0].content.parts[0] ? res.candidates[0].content.parts[0].text : '';\n  return [{ json: { ...data, text: out || JSON.stringify(result), mock: false } }];\n} catch (e) {\n  return [{ json: { ...data, text: JSON.stringify(result), mock: true, note: 'Gemini call failed: ' + e.message } }];\n}\n"
+        "jsCode": "/*\n  BUSINESSOS — Prepare the Gemini call\n\n  The Code node sandbox has no network access, so this node only builds the\n  request. A live key is used through the HTTP Request node; without one the\n  deterministic classifier below is the mock.\n*/\n\nconst data = $json;\n\nfunction readEnv(name) {\n  try { if (typeof $env !== 'undefined' && $env[name]) return String($env[name]); } catch (e) {}\n  return '';\n}\n\nconst mockMode = (readEnv('MOCK_MODE') || 'true').toLowerCase() !== 'false';\nconst apiKey = readEnv('GEMINI_API_KEY');\nconst model = readEnv('GEMINI_MODEL') || 'gemini-3.5-flash-lite';\nconst text = (data.effectiveText || '').toLowerCase();\n\nfunction classify(t) {\n  if (/^(hi|hello|hey|namaste|start)\\b/.test(t)) return 'greeting';\n  if (/\\b(human|agent|person|talk to|representative)\\b/.test(t)) return 'human_handoff';\n  if (/\\b(status|track|where is|order status)\\b/.test(t)) return 'order_status';\n  if (/\\b(membership|plans?|join|fee|fees|charges)\\b/.test(t)) return 'membership_enquiry';\n  if (/\\b(price|cost|rate|kitne|how much)\\b/.test(t)) return 'price_enquiry';\n  if (/\\b(stock|available|in stock|milta|mil jayega)\\b/.test(t)) return 'stock_enquiry';\n  if (/\\b(order|buy|purchase|want|need|give me|chahiye)\\b/.test(t)) return 'create_order';\n  return 'unknown';\n}\n\nfunction parseItems(t) {\n  const segs = t.split(/\\s+and\\s+|,|\\+|&/i).map(function (s) { return s.trim(); }).filter(Boolean);\n  const items = [];\n  const UNITS = /\\b(kg|kgs|g|gram|grams|litre|liter|litres|liters|l|ml|piece|pieces|packet|packets|pack|packs|box|boxes|ream|reams|set|sets)\\b/i;\n  const SIZE = /\\b(?:size\\s*)?(xs|s|m|l|xl|xxl|[2-4]\\d)\\b/i;\n  const COLOUR = /\\b(black|white|blue|red|green|grey|gray|navy|pink|maroon|beige|olive|teal|purple|yellow|brown)\\b/i;\n  for (const seg of segs) {\n    const qty = seg.match(/(\\d+(?:\\.\\d+)?)\\s*(?:\\s*(kg|kgs|g|gram|grams|litre|liter|litres|liters|l|ml|piece|pieces|packet|packets|pack|packs|box|boxes|ream|reams|set|sets))?\\b/i);\n    if (!qty) continue;\n    let unit = (qty[2] || 'piece').toLowerCase();\n    if (/^kgs?$/.test(unit)) unit = 'kg';\n    else if (/^gr?ams?$/.test(unit)) unit = 'g';\n    else if (/^(litre|liter|litres|liters|l)$/.test(unit)) unit = 'litre';\n    else if (/^pieces?$/.test(unit)) unit = 'piece';\n    else if (/^packets?$/.test(unit)) unit = 'packet';\n    else if (/^packs?$/.test(unit)) unit = 'pack';\n    else if (/^boxes?$/.test(unit)) unit = 'box';\n    else if (/^reams?$/.test(unit)) unit = 'ream';\n    else if (/^sets?$/.test(unit)) unit = 'set';\n    const sizeMatch = seg.match(SIZE);\n    const colourMatch = seg.match(COLOUR);\n    const productQuery = seg\n      .replace(qty[0], ' ')\n      .replace(UNITS, ' ')\n      .replace(/\\bsize\\s*(xs|s|m|l|xl|xxl|[2-4]\\d)\\b/ig, ' ')\n      .replace(/\\b(?:in|colour|color)\\b/ig, ' ')\n      .replace(/\\b(black|white|blue|red|green|grey|gray|navy|pink|maroon|beige|olive|teal|purple|yellow|brown)\\b/ig, ' ')\n      .replace(/^(i want|i need|give me|order|buy|need|please|mujhe|chahiye)\\s+/i, '')\n      .replace(/\\s+/g, ' ')\n      .trim();\n    if (productQuery) items.push({\n      productQuery: productQuery,\n      quantity: parseFloat(qty[1]),\n      unit: unit,\n      size: sizeMatch ? sizeMatch[1].toUpperCase() : null,\n      colour: colourMatch ? colourMatch[1].charAt(0).toUpperCase() + colourMatch[1].slice(1).toLowerCase() : null\n    });\n  }\n  return items;\n}\n\nvar intent = classify(text);\nvar items = [];\nif (intent === 'create_order' || intent === 'unknown') items = parseItems(text);\nif (intent === 'unknown' && items.length > 0) intent = 'create_order';\n\nvar mockResult = {\n  intent: intent,\n  businessType: data.businessType,\n  items: items,\n  fulfilmentMethod: null,\n  missingInformation: (intent === 'create_order' && items.length === 0) ? ['products'] : [],\n  confidence: intent === 'unknown' ? 0.4 : 0.9\n};\n\nconst useLive = !mockMode && Boolean(apiKey);\nreturn [{\n  json: {\n    ...data,\n    useLive,\n    url: useLive ? 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + apiKey : '',\n    body: useLive ? {\n      contents: [{ role: 'user', parts: [{ text: data.systemPrompt + '\\n\\nCUSTOMER MESSAGE: ' + data.effectiveText + '\\n\\nRespond with ONLY the JSON object.' }] }],\n      generationConfig: { temperature: 0.1, maxOutputTokens: 2048, responseMimeType: 'application/json' }\n    } : null,\n    mockResult\n  }\n}];\n"
       },
       "id": "gemini-call",
-      "name": "Call Gemini API",
+      "name": "Prepare Gemini Call",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        500,
+        700,
         300
       ]
     },
     {
       "parameters": {
-        "jsCode": "/*\n  Parse and validate Gemini's JSON response\n*/\n\nconst geminiResponse = $json.text || $json.content || '';\nlet parsed;\n\ntry {\n  const jsonMatch = geminiResponse.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    parsed = JSON.parse(jsonMatch[0]);\n  } else {\n    throw new Error('No JSON object found in response');\n  }\n} catch (e) {\n  console.error('Failed to parse Gemini response:', e.message);\n  console.error('Raw response:', geminiResponse);\n  \n  // Fallback: deterministic classification for common patterns\n  const text = $json.effectiveText.toLowerCase();\n  let fallbackIntent = 'unknown';\n  let fallbackItems = [];\n  \n  if (text.match(/^(hi|hello|hey|namaste|start)/i)) fallbackIntent = 'greeting';\n  else if (text.match(/order|buy|purchase|want|need|give me/i)) fallbackIntent = 'create_order';\n  else if (text.match(/price|cost|rate|kitne/i)) fallbackIntent = 'price_enquiry';\n  else if (text.match(/stock|available|have|milta/i)) fallbackIntent = 'stock_enquiry';\n  else if (text.match(/status|track|where is/i)) fallbackIntent = 'order_status';\n  else if (text.match(/membership|plan|join|fee/i)) fallbackIntent = 'membership_enquiry';\n  else if (text.match(/human|agent|person|talk to/i)) fallbackIntent = 'human_handoff';\n  \n  const qtyMatch = text.match(/(\\d+)\\s*(kg|g|litre|ml|piece|packet|pack|box|ream|set|size\\s*[smlxl]|[smlxl])\\b/i);\n  if (qtyMatch && fallbackIntent === 'create_order') {\n    fallbackItems = [{\n      productQuery: text.replace(/\\d+\\s*(kg|g|litre|ml|piece|packet|pack|box|ream|set)\\b/gi, '').replace(/^(i want|i need|give me|order|buy)\\s+/i, '').trim(),\n      quantity: parseInt(qtyMatch[1]),\n      unit: qtyMatch[2].toLowerCase(),\n      size: null,\n      colour: null\n    }];\n  }\n  \n  parsed = {\n    intent: fallbackIntent,\n    businessType: $json.businessType,\n    items: fallbackItems,\n    fulfilmentMethod: null,\n    missingInformation: fallbackItems.length > 0 ? [] : ['product', 'quantity'],\n    requiresClarification: fallbackItems.length === 0 && fallbackIntent === 'create_order',\n    confidence: 0.6\n  };\n}\n\nconst required = ['intent', 'businessType', 'items', 'confidence'];\nconst missing = required.filter(f => !(f in parsed));\nif (missing.length > 0) {\n  parsed = { ...parsed, intent: 'unknown', items: [], confidence: 0, missingInformation: ['parse_error'], requiresClarification: false };\n}\n\nif (!Array.isArray(parsed.items)) parsed.items = [];\n\nconst result = {\n  ...$json,\n  geminiRawResponse: geminiResponse,\n  geminiParsed: parsed,\n  intent: parsed.intent,\n  businessType: parsed.businessType || $json.businessType || null,\n  extractedItems: parsed.items,\n  missingInformation: parsed.missingInformation || [],\n  requiresClarification: parsed.requiresClarification || false,\n  confidence: parsed.confidence || 0,\n  classifiedAt: new Date().toISOString()\n};\n\nreturn [{ json: result }];"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "live1",
+              "leftValue": "={{ $json.useLive }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "use-live-gemini",
+      "name": "Use Live Gemini?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "call-gemini-api",
+      "name": "Call Gemini API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "/*\n  Turn the Gemini HTTPS response into the text the parser expects. A failed\n  call falls back to the deterministic result instead of breaking the chat.\n*/\nconst resp = $json || {};\nconst original = $('Prepare Gemini Call').first().json;\nconst candidate = resp && resp.candidates && resp.candidates[0] && resp.candidates[0].content && resp.candidates[0].content.parts && resp.candidates[0].content.parts[0];\nconst text = candidate ? candidate.text : '';\nconst apiError = resp && resp.error && (resp.error.message || resp.error.status);\nif (!text) {\n  return [{ json: { ...original, text: JSON.stringify(original.mockResult), mock: true, note: 'Gemini call failed: ' + (apiError || resp.error || 'empty response') } }];\n}\nreturn [{ json: { ...original, geminiApiResponse: resp, text, mock: false } }];\n"
+      },
+      "id": "extract-gemini-text",
+      "name": "Extract Gemini Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "/*\n  MOCK_MODE=true or no GEMINI_API_KEY: use the deterministic classification\n  prepared alongside the request. Never presented as a live Gemini result.\n*/\nconst data = $json;\nreturn [{ json: { ...data, text: JSON.stringify(data.mockResult), mock: true, note: 'MOCK_MODE=true or GEMINI_API_KEY missing' } }];\n"
+      },
+      "id": "use-mock-classification",
+      "name": "Use Mock Classification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1140,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "/*\n  Parse and validate Gemini's JSON response\n*/\n\nconst geminiResponse = $json.text || $json.content || '';\nlet parsed;\n\ntry {\n  const jsonMatch = geminiResponse.replace(/```json/gi, '').replace(/```/g, '').match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    parsed = JSON.parse(jsonMatch[0]);\n  } else {\n    throw new Error('No JSON object found in response');\n  }\n} catch (e) {\n  console.error('Failed to parse Gemini response:', e.message);\n  console.error('Raw response:', geminiResponse);\n  \n  // Fallback: deterministic classification for common patterns\n  const text = $json.effectiveText.toLowerCase();\n  let fallbackIntent = 'unknown';\n  let fallbackItems = [];\n  \n  if (text.match(/^(hi|hello|hey|namaste|start)/i)) fallbackIntent = 'greeting';\n  else if (text.match(/order|buy|purchase|want|need|give me/i)) fallbackIntent = 'create_order';\n  else if (text.match(/price|cost|rate|kitne/i)) fallbackIntent = 'price_enquiry';\n  else if (text.match(/stock|available|have|milta/i)) fallbackIntent = 'stock_enquiry';\n  else if (text.match(/status|track|where is/i)) fallbackIntent = 'order_status';\n  else if (text.match(/membership|plan|join|fee/i)) fallbackIntent = 'membership_enquiry';\n  else if (text.match(/human|agent|person|talk to/i)) fallbackIntent = 'human_handoff';\n  \n  const qtyMatch = text.match(/(\\d+)\\s*(kg|g|litre|ml|piece|packet|pack|box|ream|set|size\\s*[smlxl]|[smlxl])\\b/i);\n  if (qtyMatch && fallbackIntent === 'create_order') {\n    fallbackItems = [{\n      productQuery: text.replace(/\\d+\\s*(kg|g|litre|ml|piece|packet|pack|box|ream|set)\\b/gi, '').replace(/^(i want|i need|give me|order|buy)\\s+/i, '').trim(),\n      quantity: parseInt(qtyMatch[1]),\n      unit: qtyMatch[2].toLowerCase(),\n      size: null,\n      colour: null\n    }];\n  }\n  \n  parsed = {\n    intent: fallbackIntent,\n    businessType: $json.businessType,\n    items: fallbackItems,\n    fulfilmentMethod: null,\n    missingInformation: fallbackItems.length > 0 ? [] : ['product', 'quantity'],\n    requiresClarification: fallbackItems.length === 0 && fallbackIntent === 'create_order',\n    confidence: 0.6\n  };\n}\n\nconst required = ['intent', 'businessType', 'items', 'confidence'];\nconst missing = required.filter(f => !(f in parsed));\nif (missing.length > 0) {\n  parsed = { ...parsed, intent: 'unknown', items: [], confidence: 0, missingInformation: ['parse_error'], requiresClarification: false };\n}\n\nif (!Array.isArray(parsed.items)) parsed.items = [];\n\nconst result = {\n  ...$json,\n  geminiRawResponse: geminiResponse,\n  geminiParsed: parsed,\n  intent: parsed.intent,\n  businessType: parsed.businessType || $json.businessType || null,\n  extractedItems: parsed.items,\n  missingInformation: parsed.missingInformation || [],\n  requiresClarification: parsed.requiresClarification || false,\n  confidence: parsed.confidence || 0,\n  classifiedAt: new Date().toISOString()\n};\n\nreturn [{ json: result }];"
       },
       "id": "parse-gemini-response",
       "name": "Parse & Validate Gemini Response",
@@ -132,7 +212,36 @@
       "main": [
         [
           {
+            "node": "Prepare Gemini Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Gemini Call": {
+      "main": [
+        [
+          {
+            "node": "Use Live Gemini?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Live Gemini?": {
+      "main": [
+        [
+          {
             "node": "Call Gemini API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Use Mock Classification",
             "type": "main",
             "index": 0
           }
@@ -140,6 +249,28 @@
       ]
     },
     "Call Gemini API": {
+      "main": [
+        [
+          {
+            "node": "Extract Gemini Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Gemini Text": {
+      "main": [
+        [
+          {
+            "node": "Parse & Validate Gemini Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Mock Classification": {
       "main": [
         [
           {
