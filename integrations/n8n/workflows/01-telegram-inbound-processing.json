@@ -16,7 +16,13 @@
         250,
         300
       ],
-      "webhookId": "8f4f0f2e-6a71-4f3d-9a4b-2f1c7d0e5b31"
+      "webhookId": "8f4f0f2e-6a71-4f3d-9a4b-2f1c7d0e5b31",
+      "credentials": {
+        "telegramApi": {
+          "id": "pz0FDQI1gN57Hb05",
+          "name": "Telegram account"
+        }
+      }
     },
     {
       "parameters": {
