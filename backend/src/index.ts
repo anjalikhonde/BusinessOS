@@ -1,45 +1,35 @@
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import dotenv from 'dotenv';
+import { config } from './config/env';
+import { getDb, runMigrations } from './db/sqlite';
+import { seedDemoDatabase } from './db/seed';
+import { SqliteDataStore } from './repositories/sqliteRepo';
+import { createApp } from './app';
 
-dotenv.config();
+const db = getDb(config.sqlitePath);
+runMigrations(db);
+seedDemoDatabase(db);
 
-const app = express();
-const PORT = process.env.PORT || 3001;
+const store = new SqliteDataStore(db);
+const app = createApp(store);
 
-// Middleware
-app.use(helmet());
-app.use(cors());
-app.use(express.json());
-
-// Health check
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+const server = app.listen(config.port, '0.0.0.0', () => {
+  console.log(
+    `BusinessOS Backend listening on http://0.0.0.0:${config.port} (store=${config.dataStore}, auth=${config.authMode})`
+  );
 });
 
-// API routes placeholder
-app.get('/api', (_req, res) => {
-  res.json({
-    name: 'BusinessOS API',
-    version: '0.1.0',
-    modules: ['dukaan', 'stationery', 'clothing', 'gym']
+function shutdown(signal: string) {
+  console.log(`Received ${signal}, shutting down gracefully...`);
+  server.close(() => {
+    try {
+      db.close();
+    } catch {
+      // ignore close errors
+    }
+    process.exit(0);
   });
-});
+}
 
-// 404 handler
-app.use((_req, res) => {
-  res.status(404).json({ error: 'Not found' });
-});
-
-// Error handler
-app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(err);
-  res.status(500).json({ error: 'Internal server error' });
-});
-
-app.listen(PORT, () => {
-  console.log(`BusinessOS Backend running on port ${PORT}`);
-});
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 export default app;
