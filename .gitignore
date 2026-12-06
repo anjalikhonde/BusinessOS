@@ -108,3 +108,5 @@ tmp/
 temp/
 *.tmp
 *.temp
+frontend/.next/
+backend/data/*.db*
