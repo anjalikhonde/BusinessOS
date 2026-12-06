@@ -34,10 +34,13 @@ async function callGeminiText(prompt: string, imageDataUrl?: string): Promise<st
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       config.geminiModel
-    )}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
+    )}:generateContent`;
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': config.geminiApiKey,
+      },
       body: JSON.stringify({
         contents: [{ role: 'user', parts }],
         generationConfig: { temperature: 0.2, maxOutputTokens: 2048 },

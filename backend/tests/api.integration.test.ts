@@ -5,7 +5,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { runMigrations } from '../src/db/sqlite';
 import { seedDemoDatabase } from '../src/db/seed';
 import { SqliteDataStore } from '../src/repositories/sqliteRepo';
-import { createApp } from '../src/app';
 
 let server: http.Server;
 let baseUrl = '';
@@ -30,6 +29,8 @@ async function apiFetch(
 describe('BusinessOS Backend API Integration Suite', () => {
   before(async () => {
     process.env.NODE_ENV = 'test';
+    process.env.GEMINI_API_KEY = '';
+    const { createApp } = await import('../src/app');
     db = new DatabaseSync(':memory:');
     db.exec('PRAGMA foreign_keys = ON;');
     runMigrations(db);
