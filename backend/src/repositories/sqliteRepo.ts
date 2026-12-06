@@ -1344,6 +1344,13 @@ export class SqliteDataStore implements DataStore {
         .prepare('SELECT * FROM gym_members WHERE business_id = ? AND id = ?')
         .get(businessId, memberId) as SqlRow | undefined;
       if (!existing) return null;
+      if (String(existing.status) === 'Expired') {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          'Cannot check in a member with an Expired membership. Please renew first.'
+        );
+      }
 
       this.db.prepare(`
         UPDATE gym_members SET checked_in_today = 1, check_in_time = ?, updated_at = ?
