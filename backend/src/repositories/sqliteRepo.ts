@@ -1384,6 +1384,53 @@ export class SqliteDataStore implements DataStore {
     });
   }
 
+  async getGymAttendanceHeatmap(
+    businessId: string
+  ): Promise<Array<{ slot: string; Mon: number; Tue: number; Wed: number; Thu: number; Fri: number; Sat: number; Sun: number }>> {
+    const slots = ['6–8 AM', '8–10 AM', '4–6 PM', '6–8 PM'] as const;
+    type DayKey = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
+    const dayOrder: DayKey[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const table = slots.map((slot) => ({
+      slot,
+      Mon: 0,
+      Tue: 0,
+      Wed: 0,
+      Thu: 0,
+      Fri: 0,
+      Sat: 0,
+      Sun: 0,
+    }));
+
+    const cutoff = new Date(Date.now() - 28 * 86_400_000).toISOString().slice(0, 10);
+    const rows = this.db
+      .prepare(
+        'SELECT check_in_date, check_in_time FROM gym_attendance WHERE business_id = ? AND check_in_date >= ?'
+      )
+      .all(businessId, cutoff) as SqlRow[];
+
+    for (const row of rows) {
+      const dateStr = String(row.check_in_date || '');
+      const d = new Date(`${dateStr}T00:00:00Z`);
+      if (Number.isNaN(d.getTime())) continue;
+      const dayKey = dayOrder[d.getUTCDay()];
+
+      const timeStr = String(row.check_in_time || '').trim();
+      const match = timeStr.match(/^(\d{1,2}):(\d{2})(?:\s*(am|pm))?/i);
+      let hour = 7;
+      if (match) {
+        hour = Number(match[1]);
+        const mer = (match[3] || '').toLowerCase();
+        if (mer === 'pm' && hour < 12) hour += 12;
+        if (mer === 'am' && hour === 12) hour = 0;
+      }
+
+      const slotIdx = hour < 8 ? 0 : hour < 12 ? 1 : hour < 18 ? 2 : 3;
+      table[slotIdx][dayKey] += 1;
+    }
+
+    return table;
+  }
+
   async listGymPayments(businessId: string): Promise<GymPaymentRecord[]> {
     const rows = this.db
       .prepare('SELECT * FROM gym_payments WHERE business_id = ? ORDER BY created_at DESC')

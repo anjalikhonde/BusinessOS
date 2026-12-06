@@ -126,6 +126,7 @@ export interface DataStore {
   listGymMembers(businessId: string): Promise<GymMemberRecord[]>;
   createGymMember(businessId: string, data: Omit<GymMemberRecord, 'businessId' | 'createdAt' | 'updatedAt'>): Promise<GymMemberRecord>;
   checkInGymMember(businessId: string, memberId: string, timeStr: string, source?: 'staff' | 'member_qr' | 'admin'): Promise<GymMemberRecord | null>;
+  getGymAttendanceHeatmap(businessId: string): Promise<Array<{ slot: string; Mon: number; Tue: number; Wed: number; Thu: number; Fri: number; Sat: number; Sun: number }>>;
   listGymPayments(businessId: string): Promise<GymPaymentRecord[]>;
   createGymPayment(businessId: string, data: Omit<GymPaymentRecord, 'businessId' | 'createdAt'>): Promise<GymPaymentRecord>;
   renewGymMember(businessId: string, memberId: string, paymentId: string, receiptNo: string): Promise<{ member: GymMemberRecord; payment: GymPaymentRecord } | null>;

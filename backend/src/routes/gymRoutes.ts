@@ -179,6 +179,20 @@ export function createGymRouter(store: DataStore): Router {
     }
   );
 
+  router.get(
+    '/attendance/heatmap',
+    requireServiceOrAuth,
+    requireRead,
+    async (req: Request, res: Response, next) => {
+      try {
+        const heatmap = await store.getGymAttendanceHeatmap(String(req.params.businessId));
+        res.json({ success: true, data: heatmap });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.post(
     '/attendance/check-in',
     requireServiceOrAuth,
